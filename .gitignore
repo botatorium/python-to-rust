@@ -1,6 +1,9 @@
 # API keys
 .env
 
+# Development
+.vscode
+
 # Output files
 *.exe
 *.pdb

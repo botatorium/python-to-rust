@@ -6,7 +6,7 @@ Local Gradio app that ports Python to Rust with an LLM, then compiles and runs b
 
 - [uv](https://docs.astral.sh/uv/)
 - `rustc` on your PATH (install from https://rustup.rs)
-- At least one API key, set in the environment or in a `.env` file (the environment wins):
+- At least one API key, set in the environment or in a `.env` file (the .env wins):
   - `OPENAI_API_KEY` for `gpt-6.1-sol`
   - `GROK_API_KEY` for `grok-4`
   - `GROQ_API_KEY` for `openai/gpt-oss-120b`

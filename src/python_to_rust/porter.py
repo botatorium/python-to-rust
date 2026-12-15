@@ -1,11 +1,12 @@
 # ============================================================================
 # porter.py — port Python to Rust: build the prompt, ask the model, clean the reply
-# Depends on: results, runtime, toolchain.
+# Depends on: models, results, runtime, toolchain.
 # ============================================================================
 
 import re
 from pathlib import Path
 from typing import Any
+
 from .models import ModelSpec, RegisteredModel
 from .results import PortResult
 from .runtime import Runtime
@@ -43,7 +44,10 @@ def messages_for(
 ) -> list[dict[str, str]]:
     return [
         {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": user_prompt_for(python_code, system_info, toolchain)},
+        {
+            "role": "user",
+            "content": user_prompt_for(python_code, system_info, toolchain),
+        },
     ]
 
 
@@ -89,7 +93,7 @@ def _interpret_reply(
     code = _strip_fences(reply) if reply else ""
     if not code:
         return PortResult(
-            status="truncated",
+            status="error",
             code="",
             detail=f"{spec.id} returned no code.",
             finish_reason=finish_reason,

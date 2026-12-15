@@ -96,11 +96,9 @@ def load_model_registry(
     clients: dict[str, Any] = {}
     for provider, factory in client_factories.items():
         try:
-            client = factory()
+            clients[provider] = factory()
         except MissingAPIKeyError:
             continue
-        if _is_configured(client):
-            clients[provider] = client
 
     models = {
         spec.id: RegisteredModel(spec, clients[spec.provider])
@@ -121,11 +119,3 @@ def _load_dotenv_from_cwd() -> None:
 
     if env_path := find_dotenv(usecwd=True):
         load_dotenv(env_path, override=True)
-
-
-def _is_configured(client: Any) -> bool:
-    """False for no client or an empty api_key; True for clients without an api_key."""
-    if client is None:
-        return False
-    key = getattr(client, "api_key", "unset")
-    return key == "unset" or bool(key)

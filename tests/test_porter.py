@@ -1,18 +1,20 @@
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+from helpers import build, client, runtime_with
+
 from python_to_rust.models import ModelSpec
-from python_to_rust.porter import port, messages_for, user_prompt_for
+from python_to_rust.porter import _interpret_reply, messages_for, port, user_prompt_for
 from python_to_rust.results import PortResult
 from python_to_rust.toolchain import Toolchain
 
-import pytest
-
-from helpers import build, client, runtime_with
 
 def test_port_ok_strips_fence_and_sends_expected_kwargs():
     c = client(content="```rust\nfn main() {}\n```")
-    spec = ModelSpec(id="m", provider="p", reasoning_effort="high", timeout_s=7.5, max_tokens=99)
+    spec = ModelSpec(
+        id="m", provider="p", reasoning_effort="high", timeout_s=7.5, max_tokens=99
+    )
     res = port(runtime_with(c, spec), "m", "print(1)")
     assert res == PortResult(status="ok", code="fn main() {}", finish_reason="stop")
     (call,) = c.calls
@@ -48,7 +50,7 @@ def test_gpt_oss_never_sent_reasoning_effort(tmp_path, monkeypatch):
         ("```\nfn main() {}\n```", "fn main() {}"),
         ("Here you go:\n```rust\nfn main() {}\n```\nEnjoy.", "fn main() {}"),
         ("```rust\nfn main() {}", "fn main() {}"),
-        ("```rust\nlet a = \"x\";\nlet b = 1;\n```", 'let a = "x";\nlet b = 1;'),
+        ('```rust\nlet a = "x";\nlet b = 1;\n```', 'let a = "x";\nlet b = 1;'),
     ],
 )
 def test_port_fence_stripping(raw, expected):
@@ -57,7 +59,9 @@ def test_port_fence_stripping(raw, expected):
 
 
 def test_port_truncated_on_length_even_with_partial_content():
-    res = port(runtime_with(client(content="fn main() {", finish_reason="length")), "m", "x")
+    res = port(
+        runtime_with(client(content="fn main() {", finish_reason="length")), "m", "x"
+    )
     assert res.status == "truncated"
     assert res.code == ""
     assert res.finish_reason == "length"
@@ -67,12 +71,18 @@ def test_port_truncated_on_length_even_with_partial_content():
 @pytest.mark.parametrize(
     "content", [None, "", "   \n", "```rust\n```", "```", "```rust\n  \n```"]
 )
-def test_port_truncated_on_empty_content(content):
+def test_port_error_on_empty_content(content):
     res = port(runtime_with(client(content=content, finish_reason="stop")), "m", "x")
-    assert res.status == "truncated"
+    assert res.status == "error"
     assert res.code == ""
     assert res.finish_reason == "stop"
     assert res.detail
+
+
+def test_empty_reply_that_finished_normally_is_an_error_not_truncated():
+    spec = ModelSpec(id="m", provider="p")
+    res = _interpret_reply(spec, "", "stop")
+    assert res.status == "error"
 
 
 def test_port_truncated_when_reasoning_model_returns_none_content_at_length():
@@ -89,16 +99,15 @@ class ReadTimeout(OSError):
 
 
 @pytest.mark.parametrize(
-    "exc", [TimeoutError("slow"), APITimeoutError("Request timed out."), ReadTimeout("r")]
+    "exc",
+    [TimeoutError("slow"), APITimeoutError("Request timed out."), ReadTimeout("r")],
 )
 def test_port_timeout(exc):
-    import socket
 
     res = port(runtime_with(client(raises=exc)), "m", "x")
     assert res.status == "timeout"
     assert res.code == ""
     assert type(exc).__name__ in res.detail
-    assert socket.timeout is TimeoutError
 
 
 def test_port_timeout_detected_through_subclass_mro():
@@ -128,6 +137,7 @@ def test_port_malformed_response_is_error():
     c = client()
     c.chat.completions.create = lambda **kw: SimpleNamespace(choices=[])
     assert port(runtime_with(c), "m", "x").status == "error"
+
 
 # --- prompts -----------------------------------------------------------------
 

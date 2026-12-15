@@ -1,10 +1,9 @@
+import pytest
+from helpers import build, client
+
 from python_to_rust import models
 from python_to_rust.models import ModelSpec
 from python_to_rust.porter import port
-
-import pytest
-
-from helpers import build, client
 
 # --- max_tokens vs max_completion_tokens ---------------------------------------
 
@@ -25,7 +24,9 @@ def test_default_specs_max_tokens_param():
         ("openai/gpt-oss-120b", "max_tokens", "max_completion_tokens"),
     ],
 )
-def test_port_sends_each_models_token_limit_parameter(model_id, sent, not_sent, tmp_path, monkeypatch):
+def test_port_sends_each_models_token_limit_parameter(
+    model_id, sent, not_sent, tmp_path, monkeypatch
+):
     c = client()
     rt = build(tmp_path, monkeypatch, openai=c, grok=c, groq=c)
     assert port(rt, model_id, "x = 1").status == "ok"

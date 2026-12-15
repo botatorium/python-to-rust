@@ -3,6 +3,9 @@
 # Depends on: results, toolchain.
 # ============================================================================
 
+import contextlib
+import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -10,10 +13,50 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
+
+from .models import API_KEY_ENV_VARS
 from .results import RunResult
 from .toolchain import SOURCE_EXTENSION, Toolchain
 
 PYTHON_RUN_TIMEOUT_S = 300.0  # slow laptops: the Python baseline can take minutes
+
+
+def _child_env() -> dict[str, str]:
+    """Parent env minus API keys; generated code never sees credentials."""
+    env = os.environ.copy()
+    for var in API_KEY_ENV_VARS:
+        env.pop(var, None)
+    return env
+
+
+def _kill_tree(proc: subprocess.Popen) -> None:
+    if os.name == "nt":
+        subprocess.run(
+            ["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True
+        )
+    else:
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(proc.pid, signal.SIGKILL)
+
+
+def _spawn(
+    cmd: list[str], *, timeout: float, capture_output: bool = True, **kwargs
+) -> subprocess.CompletedProcess:
+    """subprocess.run, except a timeout kills the whole process tree, not just the child."""
+    proc = subprocess.Popen(
+        cmd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        start_new_session=os.name != "nt",
+        **kwargs,
+    )
+    try:
+        out, err = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired as exc:
+        _kill_tree(proc)
+        exc.stdout, exc.stderr = proc.communicate()
+        raise
+    return subprocess.CompletedProcess(cmd, proc.returncode, out, err)
 
 
 def compile_and_run(
@@ -39,7 +82,9 @@ def compile_and_run(
             doing="compiling",
         )
         if not compiled.succeeded:
-            return compiled.to_run_result("compile", compile_elapsed_s=compiled.elapsed_s)
+            return compiled.to_run_result(
+                "compile", compile_elapsed_s=compiled.elapsed_s
+            )
 
         ran = _run_process(
             toolchain.run_cmd(binary), timeout_s=timeout_s, cwd=workdir, doing="running"
@@ -48,10 +93,16 @@ def compile_and_run(
 
 
 def run_python(code: str, timeout_s: float = PYTHON_RUN_TIMEOUT_S) -> RunResult:
-    """Run Python code in a fresh interpreter."""
-    ran = _run_process(
-        [sys.executable, "-c", code], timeout_s=timeout_s, cwd=None, doing="running"
-    )
+    """Run Python code in a fresh interpreter, in a throwaway directory."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        script = Path(tmp) / "main.py"
+        script.write_text(code, encoding="utf-8")
+        ran = _run_process(
+            [sys.executable, str(script)],
+            timeout_s=timeout_s,
+            cwd=Path(tmp),
+            doing="running",
+        )
     return ran.to_run_result("run", compile_elapsed_s=None)
 
 
@@ -89,13 +140,14 @@ def _run_process(
     """Run cmd, decode its output as UTF-8, and time it. Never raises."""
     started = time.perf_counter()
     try:
-        done = subprocess.run(
+        done = _spawn(
             cmd,
             capture_output=True,
             encoding="utf-8",
             errors="replace",
             timeout=timeout_s,
             cwd=cwd,
+            env=_child_env(),
         )
     except subprocess.TimeoutExpired as exc:
         message = f"\nTimed out after {exc.timeout}s while {doing}."
@@ -107,9 +159,15 @@ def _run_process(
             time.perf_counter() - started,
         )
     except OSError as exc:
-        return _ProcessOutcome("not_started", None, "", str(exc), time.perf_counter() - started)
+        return _ProcessOutcome(
+            "not_started", None, "", str(exc), time.perf_counter() - started
+        )
     return _ProcessOutcome(
-        "exited", done.returncode, done.stdout, done.stderr, time.perf_counter() - started
+        "exited",
+        done.returncode,
+        done.stdout,
+        done.stderr,
+        time.perf_counter() - started,
     )
 
 

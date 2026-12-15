@@ -1,14 +1,14 @@
 import sys
 import types
 
+import pytest
+from helpers import RUSTC_NAME, build, client, factories, fake_rustc
+
 from python_to_rust import models
 from python_to_rust.build_openai_api_client import MissingAPIKeyError
 from python_to_rust.runtime import build_runtime
 from python_to_rust.toolchain import ToolchainError
 
-import pytest
-
-from helpers import build, client, factories, fake_rustc, RUSTC_NAME
 
 def test_default_specs_reasoning_effort():
     by_id = {s.id: s for s in models.DEFAULT_SPECS}
@@ -39,31 +39,28 @@ def isolated_env(monkeypatch, tmp_path_factory):
     # Not tmp_path: on Windows, shutil.which() looks in the current folder first.
     monkeypatch.chdir(tmp_path_factory.mktemp("cwd"))
 
-@pytest.mark.parametrize(
-    "unconfigured",
-    [MissingAPIKeyError("missing key"), None, client(api_key=None), client(api_key="")],
-    ids=["raises", "none", "key-none", "key-empty"],
-)
-def test_build_runtime_skips_unconfigured_provider(unconfigured, tmp_path, monkeypatch):
-    rt = build(tmp_path, monkeypatch, openai=unconfigured, grok=client(), groq=client())
+
+def test_build_runtime_skips_unconfigured_provider(tmp_path, monkeypatch):
+    rt = build(
+        tmp_path,
+        monkeypatch,
+        openai=MissingAPIKeyError("missing key"),
+        grok=client(),
+        groq=client(),
+    )
     assert rt.model_ids == ["grok-4", "openai/gpt-oss-120b"]
 
 
 def test_build_runtime_single_provider(tmp_path, monkeypatch):
-    rt = build(tmp_path, monkeypatch, openai=None, grok=None, groq=client())
+    missing = MissingAPIKeyError("x")
+    rt = build(tmp_path, monkeypatch, openai=missing, grok=missing, groq=client())
     assert rt.model_ids == ["openai/gpt-oss-120b"]
 
 
-def test_build_runtime_client_without_api_key_attribute_counts_as_configured(
-    tmp_path, monkeypatch
-):
-    rt = build(tmp_path, monkeypatch, openai=object(), grok=None, groq=None)
-    assert rt.model_ids == ["gpt-6.1-sol"]
-
-
 def test_build_runtime_with_no_configured_provider_fails_loudly(tmp_path, monkeypatch):
+    missing = MissingAPIKeyError("x")
     with pytest.raises(RuntimeError, match="No model API key"):
-        build(tmp_path, monkeypatch, openai=None, grok=MissingAPIKeyError("x"), groq=client(api_key=""))
+        build(tmp_path, monkeypatch, openai=missing, grok=missing, groq=missing)
 
 
 def test_build_runtime_missing_rustc_raises_toolchain_error(monkeypatch):
@@ -102,11 +99,15 @@ def test_build_runtime_lazy_relative_imports_wire_to_sibling_modules(
         m.__dict__.update(attrs)
         monkeypatch.setitem(sys.modules, name, m)
 
+    def grok_raises():
+        calls.append("grok")
+        raise MissingAPIKeyError("x")
+
     mod(
         "python_to_rust.build_openai_api_client",
         MissingAPIKeyError=MissingAPIKeyError,
         build_openai_api_client=lambda: calls.append("openai") or client(),
-        build_grok_api_client=lambda: calls.append("grok") or None,
+        build_grok_api_client=grok_raises,
         build_groq_api_client=lambda: calls.append("groq") or client(),
     )
     mod(
@@ -127,9 +128,7 @@ def test_build_runtime_lazy_relative_imports_wire_to_sibling_modules(
 def _real_factories_runtime(tmp_path, monkeypatch, **kw):
     fake_rustc(tmp_path)
     monkeypatch.setenv("PATH", str(tmp_path))
-    return build_runtime(
-        system_info_fn=lambda: "info", rust_info_fn=lambda: {}, **kw
-    )
+    return build_runtime(system_info_fn=lambda: "info", rust_info_fn=dict, **kw)
 
 
 def test_build_runtime_dotenv_beats_stale_environment_key(tmp_path, monkeypatch):
@@ -149,7 +148,9 @@ def test_build_runtime_without_dotenv_file_loads_nothing(tmp_path, monkeypatch):
 
     monkeypatch.setattr(dotenv, "load_dotenv", lambda *a, **k: pytest.fail("called"))
     monkeypatch.setenv("GROQ_API_KEY", "k")
-    assert _real_factories_runtime(tmp_path, monkeypatch).model_ids == ["openai/gpt-oss-120b"]
+    assert _real_factories_runtime(tmp_path, monkeypatch).model_ids == [
+        "openai/gpt-oss-120b"
+    ]
 
 
 def test_build_runtime_load_env_false_skips_dotenv(tmp_path, monkeypatch):
@@ -164,7 +165,9 @@ def test_build_runtime_load_env_false_skips_dotenv(tmp_path, monkeypatch):
     assert rt.model_ids == ["openai/gpt-oss-120b"]
 
 
-def test_build_runtime_does_not_load_dotenv_for_injected_factories(tmp_path, monkeypatch):
+def test_build_runtime_does_not_load_dotenv_for_injected_factories(
+    tmp_path, monkeypatch
+):
     import dotenv
 
     monkeypatch.setattr(dotenv, "load_dotenv", lambda *a, **k: pytest.fail("called"))
@@ -179,11 +182,20 @@ def test_build_runtime_without_keys_names_all_three_env_vars(tmp_path, monkeypat
 
 
 def test_injected_factories_error_also_names_env_vars(tmp_path, monkeypatch):
-    with pytest.raises(RuntimeError, match="OPENAI_API_KEY.*GROK_API_KEY.*GROQ_API_KEY"):
-        build(tmp_path, monkeypatch, openai=None)
+    with pytest.raises(
+        RuntimeError, match="OPENAI_API_KEY.*GROK_API_KEY.*GROQ_API_KEY"
+    ):
+        build(tmp_path, monkeypatch, openai=MissingAPIKeyError("x"))
+
 
 @pytest.mark.parametrize(
-    "exc", [ValueError("bad config"), RuntimeError("sdk broke"), ImportError("x"), KeyError("k")]
+    "exc",
+    [
+        ValueError("bad config"),
+        RuntimeError("sdk broke"),
+        ImportError("x"),
+        KeyError("k"),
+    ],
 )
 def test_other_factory_errors_propagate_instead_of_looking_like_missing_keys(
     exc, tmp_path, monkeypatch
