@@ -2,6 +2,9 @@
 
 Local Gradio app that ports Python to Rust with an LLM, then compiles and runs both so you can compare output and timing.
 
+## DEPENDENCY KNOWN ISSUES: 
+orjson 3.13.0, through gradio ([OSV PYSEC-2026-4403](https://osv.dev/vulnerability/PYSEC-2026-4403) and 4404 to 4406). There's still no fixed release, so keep Gradio on localhost and don't use share=True.
+
 ## Prerequisites
 
 - [uv](https://docs.astral.sh/uv/)
