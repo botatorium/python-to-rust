@@ -1,15 +1,24 @@
-# imports
+from functools import partial
 
-import gradio as gr
-from .core import models, run_python, port, compile_and_run
-from .problems import max_subarray_sum
-from .styles import CSS
-from .build_ui import build_ui
 
-def main() -> None:            
-    ui = build_ui(max_subarray_sum, models, run_python, port, compile_and_run)
+def main() -> None:
+    # Imports live here so `import python_to_rust` stays instant and side-effect-free.
+    import gradio as gr
+
+    from .build_ui import build_ui
+    from .porter import port
+    from .runners import compile_and_run, run_python
+    from .runtime import build_runtime
+    from .problems import max_subarray_sum
+    from .styles import CSS
+
+    runtime = build_runtime()
+    ui = build_ui(
+        max_subarray_sum,
+        runtime.model_ids,
+        run_python,
+        partial(port, runtime),
+        partial(compile_and_run, toolchain=runtime.toolchain),
+    )
 
     ui.launch(css=CSS, theme=gr.themes.Monochrome(), inbrowser=True, show_error=True)
-
-if __name__ == "__main__":
-    main()

@@ -1,28 +1,45 @@
-import gradio as gr
-import random
-from strings import SHORT, MEDIUM_1, MEDIUM_2, LONG
-from styles import CSS
-from build_ui import build_ui
+"""Gradio hot-reload preview with stub callbacks: gradio src/python_to_rust/test_ui.py"""
 
-client1 = lambda: ""
-client2 = lambda: ""
-client3 = lambda: ""
-client4 = lambda: ""
+import random
+
+import gradio as gr
+
+from python_to_rust.build_ui import build_ui
+from python_to_rust.results import PortResult, RunResult
+from python_to_rust.problems import max_subarray_sum
+from python_to_rust.strings import LONG, MEDIUM_1, MEDIUM_2, SHORT
+from python_to_rust.styles import CSS
 
 models = ["model1", "model2", "model3", "model4"]
-clients = {"model1": client1, "model2": client2, "model3": client3, "model4": client4}
 
-language = "Language"
-max_subarray_sum = MEDIUM_1
+TEXTS = [SHORT, MEDIUM_1, MEDIUM_2, LONG]
 
-def compile_and_run(code):
-    return random.choice([SHORT, MEDIUM_1, MEDIUM_2, LONG])
 
-def port(model, python):
-    return random.choice([SHORT, MEDIUM_1, MEDIUM_2, LONG])
+def compile_and_run(code: str) -> RunResult:
+    return random.choice(
+        [
+            RunResult(True, "run", random.choice(TEXTS), "", 0.012, 1.234),
+            RunResult(False, "compile", "", "error[E0425]: cannot find value `x`", 0.9, 0.9),
+            RunResult(False, "run", "", "thread 'main' panicked at src/main.rs:2", 0.01, 1.1),
+            RunResult(False, "timeout", "", "Timed out after 30.0s while running.", 30.0, 1.1),
+        ]
+    )
 
-def run_python(code):
-    return random.choice([SHORT, MEDIUM_1, MEDIUM_2, LONG])
+
+def port(model_id: str, code: str) -> PortResult:
+    return random.choice(
+        [
+            PortResult(status="ok", code=random.choice(TEXTS), finish_reason="stop"),
+            PortResult(status="truncated", code="", detail=f"{model_id} hit the 8192-token limit.", finish_reason="length"),
+            PortResult(status="timeout", code="", detail="APITimeoutError: Request timed out."),
+            PortResult(status="error", code="", detail="RuntimeError: 503"),
+        ]
+    )
+
+
+def run_python(code: str) -> RunResult:
+    return RunResult(True, "run", random.choice(TEXTS), "", 0.5)
+
 
 demo = build_ui(max_subarray_sum, models, run_python, port, compile_and_run)
 
