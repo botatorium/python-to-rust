@@ -1,0 +1,22 @@
+[project]
+name = "python-to-rust"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Jason Ford", email = "jasonford312@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "gradio==6.32.0",
+    "ipython==9.13.0",
+    "openai==2.34.0",
+    "python-dotenv==1.2.2",
+]
+
+[project.scripts]
+python-to-rust = "python_to_rust:main"
+
+[build-system]
+requires = ["uv_build>=0.13.11,<0.14.0"]
+build-backend = "uv_build"
