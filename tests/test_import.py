@@ -25,6 +25,7 @@ def test_import_is_fast_offline_and_side_effect_free():
     )
     r = subprocess.run(
         [sys.executable, "-c", probe],
+        check=False,
         env=probe_env(),  # no API keys, no PATH
         cwd=ROOT,
         capture_output=True,

@@ -6,6 +6,7 @@
 from dataclasses import dataclass
 from typing import Literal
 
+
 @dataclass(frozen=True)
 class PortResult:
     """Outcome of asking a model to port Python to Rust. code is set only when ok."""

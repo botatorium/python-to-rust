@@ -7,9 +7,9 @@ def main() -> None:
 
     from .build_ui import build_ui
     from .porter import port
+    from .problems import max_subarray_sum
     from .runners import compile_and_run, run_python
     from .runtime import build_runtime
-    from .problems import max_subarray_sum
     from .styles import CSS
 
     runtime = build_runtime()

@@ -1,12 +1,17 @@
-import sys
 import shutil
+import sys
 from pathlib import Path
 
 import pytest
-
-from python_to_rust.toolchain import RELEASE_FLAGS, Toolchain, ToolchainError, resolve_toolchain
-
 from helpers import fake_rustc
+
+from python_to_rust.toolchain import (
+    RELEASE_FLAGS,
+    Toolchain,
+    ToolchainError,
+    resolve_toolchain,
+)
+
 
 def test_resolve_prefers_rust_info_path_over_path_env(tmp_path, monkeypatch):
     reported = fake_rustc(tmp_path)

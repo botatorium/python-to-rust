@@ -5,8 +5,8 @@ import random
 import gradio as gr
 
 from python_to_rust.build_ui import build_ui
-from python_to_rust.results import PortResult, RunResult
 from python_to_rust.problems import max_subarray_sum
+from python_to_rust.results import PortResult, RunResult
 from python_to_rust.strings import LONG, MEDIUM_1, MEDIUM_2, SHORT
 from python_to_rust.styles import CSS
 

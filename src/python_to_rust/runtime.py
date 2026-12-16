@@ -6,8 +6,10 @@
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
+
 from .models import DEFAULT_SPECS, ModelRegistry, ModelSpec, load_model_registry
 from .toolchain import Toolchain, resolve_toolchain
+
 
 @dataclass(frozen=True)
 class Runtime:
