@@ -17,6 +17,7 @@ RUSTC_NAME = "rustc.exe" if sys.platform == "win32" else "rustc"
 
 posix_only = pytest.mark.skipif(sys.platform == "win32", reason="uses sh scripts")
 
+
 def factories(**clients):
     def make(v):
         def f():
@@ -28,6 +29,7 @@ def factories(**clients):
 
     return {k: make(v) for k, v in clients.items()}
 
+
 def build(tmp_path, monkeypatch, **clients):
     fake_rustc(tmp_path)
     monkeypatch.setenv("PATH", str(tmp_path))
@@ -36,6 +38,7 @@ def build(tmp_path, monkeypatch, **clients):
         system_info_fn=lambda: {"os": "test"},
         rust_info_fn=dict,
     )
+
 
 def probe_env() -> dict[str, str]:
     """Minimal env for import probes; Windows needs these for socket/RNG init."""
@@ -59,13 +62,16 @@ def client(api_key: object = "k", **create_kwargs: object) -> SimpleNamespace:
         if "raises" in create_kwargs:
             raise create_kwargs["raises"]  # type: ignore[misc]
         choice = SimpleNamespace(
-            message=SimpleNamespace(content=create_kwargs.get("content", "fn main() {}")),
+            message=SimpleNamespace(
+                content=create_kwargs.get("content", "fn main() {}")
+            ),
             finish_reason=create_kwargs.get("finish_reason", "stop"),
         )
         return SimpleNamespace(choices=[choice])
 
     c = SimpleNamespace(
-        api_key=api_key, chat=SimpleNamespace(completions=SimpleNamespace(create=create))
+        api_key=api_key,
+        chat=SimpleNamespace(completions=SimpleNamespace(create=create)),
     )
     c.calls = calls  # type: ignore[attr-defined]
     return c

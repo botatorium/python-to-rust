@@ -25,5 +25,7 @@ class RunResult:
     stage: Literal["run", "compile", "timeout"]
     stdout: str
     stderr: str
-    elapsed_s: float  # binary run time; compile time only if compile failed or timed out
+    elapsed_s: (
+        float  # binary run time; compile time only if compile failed or timed out
+    )
     compile_elapsed_s: float | None = None  # None for run_python
