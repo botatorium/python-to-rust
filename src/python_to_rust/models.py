@@ -75,7 +75,7 @@ def load_model_registry(
     """Build one client per provider and keep the models whose client is configured.
 
     With the default client factories, a .env file is loaded first (load_env=True);
-    variables already in the shell win over it.
+    it takes precedence over variables already in the shell.
     """
     from .build_openai_api_client import (
         MissingAPIKeyError,

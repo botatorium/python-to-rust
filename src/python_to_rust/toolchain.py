@@ -15,11 +15,16 @@ SOURCE_EXTENSION = "rs"
 RUSTUP_URL = "https://rustup.rs"
 
 RELEASE_FLAGS: tuple[str, ...] = (
-    "-C", "opt-level=3",
-    "-C", "lto=fat",
-    "-C", "codegen-units=1",
-    "-C", "target-cpu=native",
-    "-C", "panic=abort",
+    "-C",
+    "opt-level=3",
+    "-C",
+    "lto=fat",
+    "-C",
+    "codegen-units=1",
+    "-C",
+    "target-cpu=native",
+    "-C",
+    "panic=abort",
 )
 
 

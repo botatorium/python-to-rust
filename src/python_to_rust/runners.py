@@ -1,6 +1,6 @@
 # ============================================================================
 # runners.py — compile and run Rust, or run Python, each in its own subprocess
-# Depends on: results, toolchain.
+# Depends on: models, results, toolchain.
 # ============================================================================
 
 import contextlib
