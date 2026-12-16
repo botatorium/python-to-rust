@@ -32,7 +32,9 @@ def _child_env() -> dict[str, str]:
 def _kill_tree(proc: subprocess.Popen) -> None:
     if os.name == "nt":
         subprocess.run(
-            ["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True
+            ["taskkill", "/T", "/F", "/PID", str(proc.pid)],
+            check=False,
+            capture_output=True,
         )
     else:
         with contextlib.suppress(ProcessLookupError):

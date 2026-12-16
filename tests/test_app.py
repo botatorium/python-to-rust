@@ -11,10 +11,7 @@ from helpers import probe_env
 
 from python_to_rust import build_openai_api_client as clients
 from python_to_rust import models as models_module
-from python_to_rust import porter as porter
-from python_to_rust import runners as runners
-from python_to_rust import runtime as runtime
-from python_to_rust import toolchain as toolchain
+from python_to_rust import porter, runners, runtime, toolchain
 from python_to_rust.build_ui import build_ui, format_run_result
 from python_to_rust.results import PortResult, RunResult
 
@@ -36,6 +33,7 @@ def _probe(code: str) -> subprocess.CompletedProcess:
 
     return subprocess.run(
         [sys.executable, "-c", prelude + textwrap.dedent(code)],
+        check=False,
         env=probe_env(),
         cwd=ROOT,
         capture_output=True,

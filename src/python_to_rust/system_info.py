@@ -4,6 +4,7 @@ import os
 import platform
 import shutil
 import subprocess
+from contextlib import suppress
 
 # ------------------------- helpers -------------------------
 
@@ -16,11 +17,10 @@ def _run(cmd, timeout=3):
             return subprocess.check_output(
                 cmd, shell=True, text=True, stderr=subprocess.DEVNULL, timeout=timeout
             ).strip()
-        else:
-            return subprocess.check_output(
-                cmd, shell=False, text=True, stderr=subprocess.DEVNULL, timeout=timeout
-            ).strip()
-    except Exception:
+        return subprocess.check_output(
+            cmd, shell=False, text=True, stderr=subprocess.DEVNULL, timeout=timeout
+        ).strip()
+    except (OSError, subprocess.SubprocessError, UnicodeError):
         return ""
 
 
@@ -50,26 +50,23 @@ def _os_block():
     distro = {"name": "", "version": ""}
     if sysname == "Linux":
         # Best-effort parse of /etc/os-release
-        try:
-            with open("/etc/os-release", "r") as f:
-                data = {}
-                for line in f:
-                    if "=" in line:
-                        k, v = line.rstrip().split("=", 1)
-                        data[k] = v.strip('"')
-                distro["name"] = data.get("PRETTY_NAME") or data.get("NAME", "")
-                distro["version"] = data.get("VERSION_ID") or data.get("VERSION", "")
-        except Exception:
-            pass
+        with suppress(OSError, UnicodeError), open("/etc/os-release") as f:
+            data = {}
+            for line in f:
+                if "=" in line:
+                    k, v = line.rstrip().split("=", 1)
+                    data[k] = v.strip('"')
+            distro["name"] = data.get("PRETTY_NAME") or data.get("NAME", "")
+            distro["version"] = data.get("VERSION_ID") or data.get("VERSION", "")
 
     # WSL / Rosetta detection (harmless if not present)
     wsl = False
     if sysname != "Windows":
         try:
-            with open("/proc/version", "r") as f:
+            with open("/proc/version") as f:
                 v = f.read().lower()
                 wsl = ("microsoft" in v) or ("wsl" in v)
-        except Exception:
+        except (OSError, UnicodeError):
             wsl = False
 
     rosetta = False
@@ -149,13 +146,10 @@ def _cpu_block():
         )
     elif sysname == "Linux":
         # This is a quick approximation; fine for our use (parallel -j suggestions)
-        try:
-            # Count unique "core id" per physical id
-            mapping = _run("LC_ALL=C lscpu -p=CORE,SOCKET | grep -v '^#'").splitlines()
-            unique = set(tuple(line.split(",")) for line in mapping if "," in line)
-            cores_physical = len(unique) or 0
-        except Exception:
-            cores_physical = 0
+        # Count unique "core id" per physical id
+        mapping = _run("LC_ALL=C lscpu -p=CORE,SOCKET | grep -v '^#'").splitlines()
+        unique = {tuple(line.split(",")) for line in mapping if "," in line}
+        cores_physical = len(unique) or 0
 
     # A tiny SIMD hint set (best-effort, optional)
     simd = []

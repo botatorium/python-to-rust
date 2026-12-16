@@ -4,11 +4,11 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 from python_to_rust.models import ModelRegistry, ModelSpec, RegisteredModel
 from python_to_rust.runtime import Runtime, build_runtime
 from python_to_rust.toolchain import Toolchain
-
-import pytest
 
 HAS_RUSTC = shutil.which("rustc") is not None
 needs_rustc = pytest.mark.skipif(not HAS_RUSTC, reason="rustc not installed")
@@ -34,7 +34,7 @@ def build(tmp_path, monkeypatch, **clients):
     return build_runtime(
         client_factories=factories(**clients),
         system_info_fn=lambda: {"os": "test"},
-        rust_info_fn=lambda: {},
+        rust_info_fn=dict,
     )
 
 def probe_env() -> dict[str, str]:

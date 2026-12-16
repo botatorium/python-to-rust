@@ -33,7 +33,7 @@ def port(runtime: Runtime, model_id: str, python_code: str) -> PortResult:
         )
     try:
         reply, finish_reason = _ask_model(runtime, model, python_code)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - port() must never raise; any failure becomes a PortResult
         status = "timeout" if _is_timeout(exc) else "error"
         return PortResult(status=status, code="", detail=f"{type(exc).__name__}: {exc}")
     return _interpret_reply(model.spec, reply, finish_reason)
