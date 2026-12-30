@@ -1,0 +1,59 @@
+name: Infrastructure Plan
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions: {}
+
+concurrency:
+  group: infra-plan-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+  
+jobs:
+  plan:
+    name: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ secrets.GH_INFRA_READ_TOKEN  }}
+      
+    steps:
+      # Fail rather than skip: a skipped job can satisfy a required check.
+      - name: Require an internal pull request
+        if: github.event.pull_request.head.repo.full_name != github.repository
+        run: |
+          echo "::error::Fork PRs cannot run the authenticated infrastructure plan."
+          exit 1
+          
+      - name: Checkout proposed merge
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          
+      - name: Install pinned gh-infra version
+        run: gh extension install babarot/gh-infra --pin v0.27.1
+        
+      - name: Plan all managed resources
+        id: plan
+        run: |
+          gh infra plan .github/infra.yaml \
+            --detailed-exitcode -o markdown > plan.md || echo "code=$?" >> "$GITHUB_OUTPUT"
+            
+      - name: Publish plan for review
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}   # comment as github-actions[bot]
+        run: |
+          [ -s plan.md ] || exit 0   # the plan failed before writing anything
+          gh pr comment ${{ github.event.pull_request.number }} \
+            --body-file plan.md --edit-last --create-if-none
+            
+      - name: Plan unsuccessful
+        if: steps.plan.outputs.code != '' && steps.plan.outputs.code != '2'
+        run: exit 1   # the plan itself failed or was interrupted
+        

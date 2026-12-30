@@ -1,8 +1,8 @@
 apiVersion: gh-infra/v1
 kind: Repository
 metadata:
-  name: python-to-rust
   owner: fordjm
+  name: python-to-rust
 spec:
   description: ""
   visibility: public
@@ -88,6 +88,8 @@ spec:
         contexts:
         - context: pytest
           app: github-actions
+        - context: Analyze (python)
+          app: github-actions
       non_fast_forward: true
       update: false
       deletion: true
@@ -98,6 +100,7 @@ spec:
     enabled: true
     allowed_actions: selected
     selected_actions:
+      github_owned_allowed: true
       patterns_allowed:
       - "actions/*"
       - "astral-sh/setup-uv@*"
