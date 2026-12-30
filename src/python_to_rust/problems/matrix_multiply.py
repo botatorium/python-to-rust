@@ -15,12 +15,11 @@ def random_matrix(n, gen, min_val, max_val):
 def multiply(a, b, n):
     result = [[0] * n for _ in range(n)]
     for i in range(n):
-        row = result[i]
-        for k in range(n):
-            aik = a[i][k]
-            bk = b[k]
-            for j in range(n):
-                row[j] += aik * bk[j]
+        for j in range(n):
+            total = 0
+            for k in range(n):
+                total += a[i][k] * b[k][j]
+            result[i][j] = total
     return result
 
 
