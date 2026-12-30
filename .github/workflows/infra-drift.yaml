@@ -48,7 +48,7 @@ jobs:
           targets=(.github/infra.yaml)
 
           rc=0
-          gh infra plan "${targets[@]}" --detailed-exitcode -o markdown \
+          gh-infra plan "${targets[@]}" --detailed-exitcode -o markdown \
             > "$RUNNER_TEMP/infra-drift.md" || rc=$?
           echo "code=$rc" >> "$GITHUB_OUTPUT"
           cat "$RUNNER_TEMP/infra-drift.md" >> "$GITHUB_STEP_SUMMARY"

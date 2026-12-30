@@ -21,7 +21,7 @@ jobs:
       contents: read
       pull-requests: write
     env:
-      GH_TOKEN: ${{ secrets.GH_INFRA_READ_TOKEN  }}
+      GH_TOKEN: ${{ secrets.GH_INFRA_READ_TOKEN }}
 
     steps:
       # Fail rather than skip
@@ -50,7 +50,7 @@ jobs:
       - name: Plan all managed resources
         id: plan
         run: |
-          gh infra plan .github/infra.yaml \
+          gh-infra plan .github/infra.yaml \
             --detailed-exitcode -o markdown > plan.md || echo "code=$?" >> "$GITHUB_OUTPUT"
 
       - name: Publish plan for review

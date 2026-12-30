@@ -20,7 +20,7 @@ jobs:
     permissions:
       contents: read
     env:
-      GH_TOKEN: ${{ secrets.GH_INFRA_TOKEN  }}
+      GH_TOKEN: ${{ secrets.GH_INFRA_TOKEN }}
       GH_INFRA_SOURCE_URL: ${{ github.event.head_commit.url }}
 
     steps:
@@ -61,7 +61,7 @@ jobs:
           targets=(.github/infra.yaml)
 
           # Full reconciliation, not --changed-since: retry missed changes.
-          gh infra apply "${targets[@]}" --auto-approve
+          gh-infra apply "${targets[@]}" --auto-approve
 
       - name: Verify no residual drift after apply
         if: steps.head.outputs.current == 'true'
@@ -70,7 +70,7 @@ jobs:
           targets=(.github/infra.yaml)
 
           rc=0
-          gh infra plan "${targets[@]}" --detailed-exitcode -o markdown \
+          gh-infra plan "${targets[@]}" --detailed-exitcode -o markdown \
             > "$RUNNER_TEMP/infra-verify.md" || rc=$?
           cat "$RUNNER_TEMP/infra-verify.md" >> "$GITHUB_STEP_SUMMARY"
 
