@@ -87,13 +87,19 @@ def build_ui(
             with gr.Column(scale=6):
                 gen_out = gr.TextArea(label="Rust result", lines=8, elem_classes=["gen-out"])
 
-        convert.click(fn=port_adapter, inputs=[model, python], outputs=[gen])
-        python_run.click(fn=run_python_adapter, inputs=[python], outputs=[python_out])
-        gen_run.click(fn=compile_and_run_adapter, inputs=[gen], outputs=[gen_out])
+        port_evt = convert.click(fn=port_adapter, inputs=[model, python], outputs=[gen])
+        py_evt = python_run.click(
+            fn=run_python_adapter, inputs=[python], outputs=[python_out]
+        )
+        rs_evt = gen_run.click(
+            fn=compile_and_run_adapter, inputs=[gen], outputs=[gen_out]
+        )
+        # Cancel in-flight work so a late result can't land on the new problem.
         problem.change(
             fn=select_problem,
             inputs=[problem],
             outputs=[python, gen, python_out, gen_out],
+            cancels=[port_evt, py_evt, rs_evt],
         )
 
     return ui
