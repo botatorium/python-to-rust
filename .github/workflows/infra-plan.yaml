@@ -1,0 +1,67 @@
+name: Infrastructure Plan
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths: [.github/infra.yaml]
+
+permissions: {}
+
+concurrency:
+  group: infra-plan-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    name: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ secrets.GH_INFRA_READ_TOKEN }}
+
+    steps:
+      # Fail rather than skip
+      - name: Require an internal pull request
+        if: github.event.pull_request.head.repo.full_name != github.repository
+        run: |
+          echo "::error::Fork PRs cannot run the authenticated infrastructure plan."
+          exit 1
+
+      - name: Checkout proposed merge
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pinned gh-infra
+        env:
+          GH_INFRA_VERSION: v0.27.1
+          GH_INFRA_SHA256: e000a7fcf7954125e6c90b3a8074f8649c2094000bccbdadd33929ded6ea34fb
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/gh-infra" \
+            "https://github.com/babarot/gh-infra/releases/download/${GH_INFRA_VERSION}/gh-infra_linux-amd64"
+          echo "${GH_INFRA_SHA256}  $RUNNER_TEMP/gh-infra" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/gh-infra"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      - name: Plan all managed resources
+        id: plan
+        run: |
+          gh-infra plan .github/infra.yaml \
+            --detailed-exitcode -o markdown > plan.md || echo "code=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Publish plan for review
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}   # comment as github-actions[bot]
+        run: |
+          [ -s plan.md ] || exit 0   # the plan failed before writing anything
+          gh pr comment ${{ github.event.pull_request.number }} \
+            --body-file plan.md --edit-last --create-if-none
+
+      - name: Plan unsuccessful
+        if: steps.plan.outputs.code != '' && steps.plan.outputs.code != '2'
+        run: exit 1   # the plan itself failed or was interrupted

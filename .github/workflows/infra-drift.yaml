@@ -1,0 +1,90 @@
+name: Infrastructure Drift
+
+on:
+  schedule:
+    - cron: '17 9 * * *' # Every day at 09:17 UTC
+  workflow_dispatch: # Read-only diagnostic, optionally run from main.
+
+permissions: {}
+
+concurrency:
+  group: gh-infra-live
+  queue: max
+
+jobs:
+  drift:
+    name: drift
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ secrets.GH_INFRA_READ_TOKEN }}
+
+    steps:
+      - name: Checkout latest approved main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+
+      - name: Install pinned gh-infra
+        env:
+          GH_INFRA_VERSION: v0.27.1
+          GH_INFRA_SHA256: e000a7fcf7954125e6c90b3a8074f8649c2094000bccbdadd33929ded6ea34fb
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/gh-infra" \
+            "https://github.com/babarot/gh-infra/releases/download/${GH_INFRA_VERSION}/gh-infra_linux-amd64"
+          echo "${GH_INFRA_SHA256}  $RUNNER_TEMP/gh-infra" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/gh-infra"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      - name: Measure drift
+        id: drift
+        shell: bash
+        run: |
+          targets=(.github/infra.yaml)
+
+          rc=0
+          gh-infra plan "${targets[@]}" --detailed-exitcode -o markdown \
+            > "$RUNNER_TEMP/infra-drift.md" || rc=$?
+          echo "code=$rc" >> "$GITHUB_OUTPUT"
+          cat "$RUNNER_TEMP/infra-drift.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Raise or update drift incident
+        if: steps.drift.outputs.code == '2'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title='Infrastructure drift detected'
+          number=$(gh issue list --state open --search '"Infrastructure drift detected" in:title' \
+            --limit 100 --json number,title \
+            --jq 'map(select(.title=="Infrastructure drift detected")) | first | .number // empty')
+          {
+            echo "Infrastructure differs from approved configuration."
+            echo
+            echo "Revision: $(git rev-parse HEAD)"
+            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo
+            cat "$RUNNER_TEMP/infra-drift.md"
+          } > "$RUNNER_TEMP/infra-incident.md"
+          if [[ -n "$number" ]]; then
+            gh issue comment "$number" --body-file "$RUNNER_TEMP/infra-incident.md"
+          else
+            gh issue create --title "$title" --body-file "$RUNNER_TEMP/infra-incident.md"
+          fi
+
+      - name: Enforce zero-drift invariant
+        if: ${{ !cancelled() && steps.drift.outputs.code != '' }}
+        shell: bash
+        env:
+          DRIFT_CODE: ${{ steps.drift.outputs.code }}
+        run: |
+          case "$DRIFT_CODE" in
+            0) echo "Zero drift." ;;
+            2) echo "::error::Infrastructure drift is an incident."; exit 2 ;;
+            *) echo "::error::Drift could not be evaluated (exit $DRIFT_CODE)."; exit "$DRIFT_CODE" ;;
+          esac
