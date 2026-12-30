@@ -307,7 +307,7 @@ def test_main_binds_runtime_and_launches(monkeypatch):
     from python_to_rust import models as models_module
     from python_to_rust import runtime as runtime_module
     from python_to_rust import toolchain as toolchain_module
-    from python_to_rust.problems import max_subarray_sum
+    from python_to_rust.problems import load_problems
     from python_to_rust.styles import CSS
 
     toolchain = toolchain_module.Toolchain(rustc=Path("/x/rustc"))
@@ -342,7 +342,7 @@ def test_main_binds_runtime_and_launches(monkeypatch):
     )
 
     assert kwargs == {}
-    assert problem is max_subarray_sum
+    assert problem == load_problems()["max_subarray_sum"]
     assert model_ids == ["m1", "m2"]
     assert run_python is runners.run_python
     assert bound_port("m2", "code") == "ported"

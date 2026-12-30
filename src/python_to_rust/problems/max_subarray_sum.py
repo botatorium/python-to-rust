@@ -1,4 +1,4 @@
-max_subarray_sum = """
+
 # Be careful to support large numbers
 
 def lcg(seed, a=1664525, c=1013904223, m=2**32):
@@ -41,4 +41,3 @@ end_time = time.time()
 
 print("Total Maximum Subarray Sum (20 runs):", result)
 print("Execution Time: {:.6f} seconds".format(end_time - start_time))
-"""
