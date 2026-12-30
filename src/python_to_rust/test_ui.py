@@ -21,7 +21,9 @@ def compile_and_run(code: str) -> RunResult:
             RunResult(True, "run", random.choice(TEXTS), "", 0.012, 1.234),
             RunResult(False, "compile", "", "error[E0425]: cannot find value `x`", 0.9, 0.9),
             RunResult(False, "run", "", "thread 'main' panicked at src/main.rs:2", 0.01, 1.1),
-            RunResult(False, "timeout", "", "Timed out after 30.0s while running.", 30.0, 1.1),
+            RunResult(
+                False, "run", "", "Timed out after 30.0s while running.", 30.0, 1.1, timed_out=True
+            ),
         ]
     )
 

@@ -1,13 +1,19 @@
 # ============================================================================
 # models.py — which models can be used, and the API client behind each one
-# Depends on: nothing in this package at import time.
+# Depends on: build_openai_api_client.
 # ============================================================================
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, Literal
 
-API_KEY_ENV_VARS = ("OPENAI_API_KEY", "GROK_API_KEY", "GROQ_API_KEY")
+from .build_openai_api_client import (
+    API_KEY_ENV_VARS,
+    MissingAPIKeyError,
+    build_grok_api_client,
+    build_groq_api_client,
+    build_openai_api_client,
+)
 
 
 @dataclass(frozen=True)
@@ -77,13 +83,6 @@ def load_model_registry(
     With the default client factories, a .env file is loaded first (load_env=True);
     it takes precedence over variables already in the shell.
     """
-    from .build_openai_api_client import (
-        MissingAPIKeyError,
-        build_grok_api_client,
-        build_groq_api_client,
-        build_openai_api_client,
-    )
-
     if client_factories is None:
         if load_env:
             _load_dotenv_from_cwd()

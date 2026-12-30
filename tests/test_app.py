@@ -10,7 +10,6 @@ import pytest
 from helpers import probe_env
 
 from python_to_rust import build_openai_api_client as clients
-from python_to_rust import models as models_module
 from python_to_rust import porter, runners, runtime, toolchain
 from python_to_rust.build_ui import build_ui, format_run_result
 from python_to_rust.results import PortResult, RunResult
@@ -77,7 +76,7 @@ def test_import_client_module_has_no_side_effects_and_does_not_load_dotenv():
 
 @pytest.fixture
 def no_keys(monkeypatch):
-    for var in models_module.API_KEY_ENV_VARS:
+    for var in clients.API_KEY_ENV_VARS:
         monkeypatch.setenv(var, "x")
         monkeypatch.delenv(var)
 
@@ -135,7 +134,7 @@ def test_client_builders_raise_naming_the_missing_key(builder, var, no_keys):
 def test_client_builders_treat_blank_keys_as_missing(
     builder, blank, no_keys, monkeypatch
 ):
-    for var in models_module.API_KEY_ENV_VARS:
+    for var in clients.API_KEY_ENV_VARS:
         monkeypatch.setenv(var, blank)
     with pytest.raises(clients.MissingAPIKeyError):
         builder()
@@ -256,10 +255,12 @@ def test_format_run_result_compile_error():
     assert "run:" not in text
 
 
-def test_format_run_result_compile_timeout_shows_only_compile_time():
-    res = RunResult(
-        False, "timeout", "", "\nTimed out after 30.0s while compiling.", 30.0, 30.0
-    )
+@pytest.mark.parametrize(
+    "stderr",
+    ["\nTimed out after 30.0s while compiling.", "reworded timeout message", ""],
+)
+def test_format_run_result_compile_timeout_shows_only_compile_time(stderr):
+    res = RunResult(False, "compile", "", stderr, 30.0, 30.0, timed_out=True)
     text = format_run_result(res)
     assert text.startswith("[timeout]")
     assert text.endswith("\n\ncompile: 30.000s")
@@ -273,13 +274,27 @@ def test_format_run_result_run_error_falls_back_to_stdout_when_stderr_empty():
     assert format_run_result(res).startswith("[run] panicked")
 
 
-def test_format_run_result_timeout():
-    res = RunResult(
-        False, "timeout", "", "Timed out after 30s while running.", 30.0, 1.0
-    )
+@pytest.mark.parametrize(
+    "stderr",
+    [
+        "Timed out after 30s while running.",
+        "Timed out after 30s while compiling.",  # wording must not pick the label
+        "",
+    ],
+)
+def test_format_run_result_run_timeout_shows_run_and_compile_time(stderr):
+    res = RunResult(False, "run", "", stderr, 30.0, 1.0, timed_out=True)
     text = format_run_result(res)
-    assert text.startswith("[timeout] Timed out after 30s while running.")
+    assert text.startswith("[timeout]")
     assert text.endswith("run: 30.000s | compile: 1.000s")
+
+
+def test_format_run_result_python_timeout_shows_only_run_time():
+    res = RunResult(False, "run", "start\n", "", 1.0, None, timed_out=True)
+    text = format_run_result(res)
+    assert text.startswith("[timeout]")
+    assert text.endswith("\n\nrun: 1.000s")
+    assert "compile:" not in text
 
 
 # --- __init__.main wiring -----------------------------------------------------
@@ -376,7 +391,8 @@ def test_test_ui_module_imports_and_stubs_return_typed_results():
         test_ui.run_python("x")
     ]
     assert all(isinstance(r, RunResult) for r in runs)
-    assert {r.stage for r in runs} == {"run", "compile", "timeout"}
+    assert {r.stage for r in runs} == {"run", "compile"}
+    assert any(r.timed_out for r in runs)
 
 
 def test_test_ui_demo_runs_stub_handlers_through_adapters(monkeypatch):

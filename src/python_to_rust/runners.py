@@ -1,6 +1,6 @@
 # ============================================================================
 # runners.py — compile and run Rust, or run Python, each in its own subprocess
-# Depends on: models, results, toolchain.
+# Depends on: build_openai_api_client, results, toolchain.
 # ============================================================================
 
 import contextlib
@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from .models import API_KEY_ENV_VARS
+from .build_openai_api_client import API_KEY_ENV_VARS
 from .results import RunResult
 from .toolchain import SOURCE_EXTENSION, Toolchain
 
@@ -128,11 +128,12 @@ class _ProcessOutcome:
         """Report this outcome as a RunResult for the given stage."""
         return RunResult(
             ok=self.succeeded,
-            stage="timeout" if self.how == "timed_out" else stage,
+            stage=stage,
             stdout=self.stdout,
             stderr=self.stderr,
             elapsed_s=self.elapsed_s,
             compile_elapsed_s=compile_elapsed_s,
+            timed_out=self.how == "timed_out",
         )
 
 

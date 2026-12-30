@@ -5,7 +5,7 @@ import pytest
 from helpers import RUSTC_NAME, build, client, factories, fake_rustc
 
 from python_to_rust import models
-from python_to_rust.build_openai_api_client import MissingAPIKeyError
+from python_to_rust.build_openai_api_client import API_KEY_ENV_VARS, MissingAPIKeyError
 from python_to_rust.runtime import build_runtime
 from python_to_rust.toolchain import ToolchainError
 
@@ -33,7 +33,7 @@ def test_build_runtime_registers_all_configured(tmp_path, monkeypatch):
 @pytest.fixture(autouse=True)
 def isolated_env(monkeypatch, tmp_path_factory):
     """No API keys in the environment and an empty cwd, so no stray .env is found."""
-    for var in models.API_KEY_ENV_VARS:
+    for var in API_KEY_ENV_VARS:
         monkeypatch.setenv(var, "x")
         monkeypatch.delenv(var)
     # Not tmp_path: on Windows, shutil.which() looks in the current folder first.
@@ -86,10 +86,8 @@ def test_build_runtime_passes_rust_info_to_resolver(tmp_path, monkeypatch):
     assert rt.toolchain.exe_suffix == ".exe"
 
 
-def test_build_runtime_lazy_relative_imports_wire_to_sibling_modules(
-    tmp_path, monkeypatch
-):
-    """build_runtime's lazy imports find build_openai_api_client and system_info."""
+def test_build_runtime_uses_default_clients_and_lazy_system_info(tmp_path, monkeypatch):
+    """build_runtime uses the default clients and lazily imports system_info."""
     fake_rustc(tmp_path)
     monkeypatch.setenv("PATH", str(tmp_path))
     calls: list[str] = []
@@ -103,12 +101,12 @@ def test_build_runtime_lazy_relative_imports_wire_to_sibling_modules(
         calls.append("grok")
         raise MissingAPIKeyError("x")
 
-    mod(
-        "python_to_rust.build_openai_api_client",
-        MissingAPIKeyError=MissingAPIKeyError,
-        build_openai_api_client=lambda: calls.append("openai") or client(),
-        build_grok_api_client=grok_raises,
-        build_groq_api_client=lambda: calls.append("groq") or client(),
+    monkeypatch.setattr(
+        models, "build_openai_api_client", lambda: calls.append("openai") or client()
+    )
+    monkeypatch.setattr(models, "build_grok_api_client", grok_raises)
+    monkeypatch.setattr(
+        models, "build_groq_api_client", lambda: calls.append("groq") or client()
     )
     mod(
         "python_to_rust.system_info",
@@ -206,7 +204,7 @@ def test_other_factory_errors_propagate_instead_of_looking_like_missing_keys(
 
 
 def test_real_factories_propagate_sdk_errors(tmp_path, monkeypatch):
-    import python_to_rust.build_openai_api_client as mod
+    import openai as mod
 
     def broken(*a, **k):
         raise ValueError("sdk broke")

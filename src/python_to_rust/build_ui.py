@@ -7,11 +7,9 @@ from .results import PortResult, RunResult
 
 def format_run_result(res: RunResult) -> str:
     """Render a RunResult for a result box: output or error, then timing."""
-    body = res.stdout if res.ok else f"[{res.stage}] {res.stderr or res.stdout}"
-    never_ran = res.stage == "compile" or (
-        res.stage == "timeout" and "while compiling" in res.stderr
-    )
-    if never_ran:
+    label = "timeout" if res.timed_out else res.stage
+    body = res.stdout if res.ok else f"[{label}] {res.stderr or res.stdout}"
+    if res.stage == "compile":
         timing = f"compile: {res.elapsed_s:.3f}s"
     else:
         timing = f"run: {res.elapsed_s:.3f}s"

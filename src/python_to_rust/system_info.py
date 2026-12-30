@@ -222,12 +222,10 @@ def _toolchain_block():
 
 
 def retrieve_system_info():
-    """
-    Returns a compact dict with enough info for an LLM to:
-      - Pick an install path (winget/choco/scoop, Homebrew/Xcode CLT, apt/dnf/...),
-      - Choose a compiler family (MSVC/clang/gcc),
-      - Suggest safe optimization flags (e.g., -O3/-march=native or MSVC /O2),
-      - Decide on a build system (cmake+ninja) and parallel -j value.
+    """Return OS, CPU, package-manager and compiler details.
+
+    porter includes this dict in the prompt as system context. The rustc path
+    that toolchain uses comes from rust_toolchain_info(), not from here.
     """
     return {
         "os": _os_block(),

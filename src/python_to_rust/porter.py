@@ -10,7 +10,9 @@ from typing import Any
 from .models import ModelSpec, RegisteredModel
 from .results import PortResult
 from .runtime import Runtime
-from .toolchain import LANGUAGE, SOURCE_EXTENSION, Toolchain
+from .toolchain import SOURCE_EXTENSION, Toolchain
+
+LANGUAGE = "Rust"
 
 SYSTEM_PROMPT = (
     f"You are an assistant that reimplements Python code in {LANGUAGE}. "
