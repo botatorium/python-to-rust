@@ -167,7 +167,7 @@ def handlers(ui: gr.Blocks) -> dict:
 
 def make_ui(port=None, run_python=None, compile_and_run=None, models=("a", "b")):
     return build_ui(
-        "print(1)",
+        {"max_subarray_sum": "print(1)"},
         list(models),
         run_python or (lambda code: RunResult(True, "run", "py\n", "", 0.5)),
         port or (lambda model_id, code: PortResult("ok", "fn main() {}")),
@@ -184,19 +184,66 @@ def test_build_ui_builds_blocks_with_read_only_code_boxes_and_first_model_defaul
     assert [c.interactive for c in codes] == [False, False]
     assert codes[0].value == "print(1)"
 
-    (dropdown,) = [b for b in ui.blocks.values() if isinstance(b, gr.Dropdown)]
-    assert dropdown.value == "a"
+    dropdowns = {d.label: d for d in ui.blocks.values() if isinstance(d, gr.Dropdown)}
+    assert dropdowns[None].value == "a"
+    assert dropdowns["Problem"].value == "max_subarray_sum"
     assert set(handlers(ui)) == {
         "port_adapter",
         "run_python_adapter",
         "compile_and_run_adapter",
+        "select_problem",
     }
 
 
 def test_build_ui_with_no_models_does_not_crash():
     ui = make_ui(models=())
-    (dropdown,) = [b for b in ui.blocks.values() if isinstance(b, gr.Dropdown)]
-    assert dropdown.value is None
+    dropdowns = {d.label: d for d in ui.blocks.values() if isinstance(d, gr.Dropdown)}
+    assert dropdowns[None].value is None
+
+
+def problem_dropdown(ui: gr.Blocks) -> gr.Dropdown:
+    (dropdown,) = [
+        b
+        for b in ui.blocks.values()
+        if isinstance(b, gr.Dropdown) and b.label == "Problem"
+    ]
+    return dropdown
+
+
+def test_problem_dropdown_defaults_to_first_problem_when_max_subarray_sum_is_absent():
+    ui = build_ui(
+        {"fibonacci": "print('fib')", "kth_smallest": "print('kth')"},
+        ["a"],
+        lambda code: RunResult(True, "run", "py\n", "", 0.5),
+        lambda model_id, code: PortResult("ok", "fn main() {}"),
+        lambda code: RunResult(True, "run", "rs\n", "", 0.01, 2.0),
+    )
+    dropdown = problem_dropdown(ui)
+    assert dropdown.value == "fibonacci"
+    codes = [b for b in ui.blocks.values() if isinstance(b, gr.Code)]
+    assert codes[0].value == "print('fib')"
+
+
+def test_selecting_a_problem_fills_python_and_clears_rust_and_results():
+    ui = build_ui(
+        {"max_subarray_sum": "print(1)", "fibonacci": "print('fib')"},
+        ["a"],
+        lambda code: RunResult(True, "run", "py\n", "", 0.5),
+        lambda model_id, code: PortResult("ok", "fn main() {}"),
+        lambda code: RunResult(True, "run", "rs\n", "", 0.01, 2.0),
+    )
+    select = handlers(ui)["select_problem"]
+    assert select("fibonacci") == ("print('fib')", "", "", "")
+    assert select("max_subarray_sum") == ("print(1)", "", "", "")
+
+    (change,) = [f for f in ui.fns.values() if f.fn is select]
+    python_box, rust_box = [b for b in ui.blocks.values() if isinstance(b, gr.Code)]
+    python_out, rust_out = [
+        b
+        for b in ui.blocks.values()
+        if isinstance(b, gr.TextArea) and b.label in ("Python result", "Rust result")
+    ]
+    assert change.outputs == [python_box, rust_box, python_out, rust_out]
 
 
 def test_port_adapter_ok_returns_code_and_passes_arguments(monkeypatch):
@@ -342,7 +389,7 @@ def test_main_binds_runtime_and_launches(monkeypatch):
     )
 
     assert kwargs == {}
-    assert problem == load_problems()["max_subarray_sum"]
+    assert problem == load_problems()
     assert model_ids == ["m1", "m2"]
     assert run_python is runners.run_python
     assert bound_port("m2", "code") == "ported"
