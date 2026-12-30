@@ -1,4 +1,8 @@
 # Ed Donner's code, needs accompanying LICENSE
+# ============================================================================
+# system_info.py — OS, CPU and rustc details for the prompt and toolchain
+# Depends on: nothing in this package.
+# ============================================================================
 
 import os
 import platform
@@ -95,29 +99,6 @@ def _os_block():
     }
 
 
-# ------------------------- package managers -------------------------
-
-
-def _package_managers():
-    sysname = platform.system()
-    pms = []
-    if sysname == "Windows":
-        for pm in ("winget", "choco", "scoop"):
-            if _which(pm):
-                pms.append(pm)
-    elif sysname == "Darwin":
-        if _run(["xcode-select", "-p"]):
-            pms.append("xcode-select (CLT)")
-        for pm in ("brew", "port"):
-            if _which(pm):
-                pms.append(pm)
-    else:
-        for pm in ("apt", "dnf", "yum", "pacman", "zypper", "apk", "emerge"):
-            if _which(pm):
-                pms.append(pm)
-    return pms
-
-
 # ------------------------- CPU (minimal) -------------------------
 
 
@@ -183,171 +164,24 @@ def _cpu_block():
     }
 
 
-# ------------------------- toolchain presence -------------------------
-
-
-def _toolchain_block():
-    def ver_line(exe, args=("--version",)):
-        p = _which(exe)
-        if not p:
-            return ""
-        out = _run([p, *args])
-        return _first_line(out)
-
-    gcc = ver_line("gcc")
-    gpp = ver_line("g++")
-    clang = ver_line("clang")
-
-    # MSVC cl (only available inside proper dev shell; handle gracefully)
-    msvc_cl = ""
-    cl_path = _which("cl")
-    if cl_path:
-        msvc_cl = _first_line(_run("cl 2>&1"))
-
-    # Build tools (presence + short version line)
-    cmake = ver_line("cmake")
-    ninja = _first_line(_run([_which("ninja"), "--version"])) if _which("ninja") else ""
-    make = ver_line("make")
-
-    # Linker (we only care if lld is available)
-    lld = ver_line("ld.lld")
-    return {
-        "compilers": {"gcc": gcc, "g++": gpp, "clang": clang, "msvc_cl": msvc_cl},
-        "build_tools": {"cmake": cmake, "ninja": ninja, "make": make},
-        "linkers": {"ld_lld": lld},
-    }
-
-
 # ------------------------- public API -------------------------
 
 
 def retrieve_system_info():
-    """Return OS, CPU, package-manager and compiler details.
+    """Return OS and CPU details and the rustc version.
 
     porter includes this dict in the prompt as system context. The rustc path
     that toolchain uses comes from rust_toolchain_info(), not from here.
     """
     return {
         "os": _os_block(),
-        "package_managers": _package_managers(),
         "cpu": _cpu_block(),
-        "toolchain": _toolchain_block(),
+        "rustc": {"version": rust_toolchain_info()["rustc"]["version"]},
     }
 
 
 def rust_toolchain_info():
-    """
-    Return a dict with Rust-related settings:
-      - presence and paths for rustc / cargo / rustup / rust-analyzer
-      - versions
-      - active/default toolchain (if rustup is present)
-      - installed targets
-      - common env vars (CARGO_HOME, RUSTUP_HOME, RUSTFLAGS, CARGO_BUILD_TARGET)
-      - simple execution examples
-    Works on Windows, macOS, and Linux. Uses the existing helpers: _run, _which, _first_line.
-    """
-    info = {
-        "installed": False,
-        "rustc": {"path": "", "version": "", "host_triple": "", "release": "", "commit_hash": ""},
-        "cargo": {"path": "", "version": ""},
-        "rustup": {
-            "path": "",
-            "version": "",
-            "active_toolchain": "",
-            "default_toolchain": "",
-            "toolchains": [],
-            "targets_installed": [],
-        },
-        "rust_analyzer": {"path": ""},
-        "env": {
-            "CARGO_HOME": os.environ.get("CARGO_HOME", ""),
-            "RUSTUP_HOME": os.environ.get("RUSTUP_HOME", ""),
-            "RUSTFLAGS": os.environ.get("RUSTFLAGS", ""),
-            "CARGO_BUILD_TARGET": os.environ.get("CARGO_BUILD_TARGET", ""),
-        },
-        "execution_examples": [],
-    }
-
-    # Paths
-    rustc_path = _which("rustc")
-    cargo_path = _which("cargo")
-    rustup_path = _which("rustup")
-    ra_path = _which("rust-analyzer")
-
-    info["rustc"]["path"] = rustc_path or ""
-    info["cargo"]["path"] = cargo_path or ""
-    info["rustup"]["path"] = rustup_path or ""
-    info["rust_analyzer"]["path"] = ra_path or ""
-
-    # Versions & verbose details
-    if rustc_path:
-        ver_line = _first_line(_run([rustc_path, "--version"]))
-        info["rustc"]["version"] = ver_line
-        verbose = _run([rustc_path, "--version", "--verbose"])
-        host = release = commit = ""
-        for line in verbose.splitlines():
-            if line.startswith("host:"):
-                host = line.split(":", 1)[1].strip()
-            elif line.startswith("release:"):
-                release = line.split(":", 1)[1].strip()
-            elif line.startswith("commit-hash:"):
-                commit = line.split(":", 1)[1].strip()
-        info["rustc"]["host_triple"] = host
-        info["rustc"]["release"] = release
-        info["rustc"]["commit_hash"] = commit
-
-    if cargo_path:
-        info["cargo"]["version"] = _first_line(_run([cargo_path, "--version"]))
-
-    if rustup_path:
-        info["rustup"]["version"] = _first_line(_run([rustup_path, "--version"]))
-        # Active toolchain
-        active = _first_line(_run([rustup_path, "show", "active-toolchain"]))
-        info["rustup"]["active_toolchain"] = active
-
-        # Default toolchain (best effort)
-        # Try parsing `rustup toolchain list` and pick the line with "(default)"
-        tlist = _run([rustup_path, "toolchain", "list"]).splitlines()
-        info["rustup"]["toolchains"] = [t.strip() for t in tlist if t.strip()]
-        default_tc = ""
-        for line in tlist:
-            if "(default)" in line:
-                default_tc = line.strip()
-                break
-        if not default_tc:
-            # Fallback: sometimes `rustup show` includes "default toolchain: ..."
-            for line in _run([rustup_path, "show"]).splitlines():
-                if "default toolchain:" in line:
-                    default_tc = line.split(":", 1)[1].strip()
-                    break
-        info["rustup"]["default_toolchain"] = default_tc
-
-        # Installed targets
-        targets = _run([rustup_path, "target", "list", "--installed"]).split()
-        info["rustup"]["targets_installed"] = targets
-
-    # Execution examples (only include what will work on this system)
-    exec_examples = []
-    if cargo_path:
-        exec_examples.append(f'"{cargo_path}" build')
-        exec_examples.append(f'"{cargo_path}" run')
-        exec_examples.append(f'"{cargo_path}" test')
-    if rustc_path:
-        exec_examples.append(f'"{rustc_path}" hello.rs -o hello')
-    info["execution_examples"] = exec_examples
-
-    # Installed?
-    info["installed"] = bool(rustc_path or cargo_path or rustup_path)
-
-    # Fill in default homes if env vars are empty but typical locations exist
-    def _maybe_default_home(env_val, default_basename):
-        if env_val:
-            return env_val
-        home = os.path.expanduser("~") or ""
-        candidate = os.path.join(home, default_basename) if home else ""
-        return candidate if candidate and os.path.isdir(candidate) else ""
-
-    info["env"]["CARGO_HOME"] = _maybe_default_home(info["env"]["CARGO_HOME"], ".cargo")
-    info["env"]["RUSTUP_HOME"] = _maybe_default_home(info["env"]["RUSTUP_HOME"], ".rustup")
-
-    return info
+    """Return the rustc path and version, empty strings if rustc is missing."""
+    path = _which("rustc")
+    version = _first_line(_run([path, "--version"])) if path else ""
+    return {"rustc": {"path": path, "version": version}}
