@@ -26,8 +26,8 @@ dev = [
 testpaths = ["tests"]
 
 [tool.ruff]
-# Keep the original benchmark input byte-for-byte unchanged.
-extend-exclude = ["src/python_to_rust/problems/max_subarray_sum.py"]
+# Problem files are prompt input: keep them as written, with no lint noqa comments.
+extend-exclude = ["src/python_to_rust/problems/[!_]*.py"]
 
 [tool.ruff.lint]
 extend-select = ["I", "UP", "RET", "SIM"]
