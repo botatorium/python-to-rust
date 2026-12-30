@@ -10,7 +10,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-LANGUAGE = "Rust"
 SOURCE_EXTENSION = "rs"
 RUSTUP_URL = "https://rustup.rs"
 
