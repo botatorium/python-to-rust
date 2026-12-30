@@ -217,8 +217,14 @@ def problem_dropdown(ui: gr.Blocks) -> gr.Dropdown:
     return dropdown
 
 
-def test_problem_dropdown_defaults_to_first_problem_when_max_subarray_sum_is_absent():
-    ui = make_ui(problems={"fibonacci": "print('fib')", "kth_smallest": "print('kth')"})
+def test_problem_dropdown_defaults_to_first_problem():
+    ui = make_ui(
+        problems={
+            "fibonacci": "print('fib')",
+            "kth_smallest": "print('kth')",
+            "max_subarray_sum": "print(1)",
+        }
+    )
     dropdown = problem_dropdown(ui)
     assert dropdown.value == "fibonacci"
     codes = [b for b in ui.blocks.values() if isinstance(b, gr.Code)]

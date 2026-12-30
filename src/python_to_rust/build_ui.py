@@ -42,11 +42,7 @@ def build_ui(
         """Fill the Python box with the chosen problem and clear stale Rust and results."""
         return problems[name], "", "", ""
 
-    # Keep the original problem selected when it is present; otherwise the first by name.
-    if "max_subarray_sum" in problems:
-        default_problem = "max_subarray_sum"
-    else:
-        default_problem = next(iter(problems), None)
+    default_problem = next(iter(problems), None)  # first by name; load_problems sorts
 
     # lying about cpp because Gradio doesn't support Rust
     with gr.Blocks(title="Port from Python to Rust") as ui:
