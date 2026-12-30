@@ -102,7 +102,6 @@ spec:
     selected_actions:
       github_owned_allowed: true
       patterns_allowed:
-      - "actions/*"
       - "astral-sh/setup-uv@*"
     sha_pinning_required: true
     workflow_permissions: read

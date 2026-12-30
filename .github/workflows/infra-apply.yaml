@@ -10,7 +10,7 @@ permissions: {}
 concurrency:
   group: gh-infra-live
   queue: max
-  
+
 jobs:
   apply:
     name: apply
@@ -22,15 +22,23 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GH_INFRA_TOKEN  }}
       GH_INFRA_SOURCE_URL: ${{ github.event.head_commit.url }}
-      
+
     steps:
       - name: Checkout approved commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          
-      - name: Install pinned gh-infra version
-        run: gh extension install babarot/gh-infra --pin v0.27.1
+
+      - name: Install pinned gh-infra
+        env:
+          GH_INFRA_VERSION: v0.27.1
+          GH_INFRA_SHA256: e000a7fcf7954125e6c90b3a8074f8649c2094000bccbdadd33929ded6ea34fb
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/gh-infra" \
+            "https://github.com/babarot/gh-infra/releases/download/${GH_INFRA_VERSION}/gh-infra_linux-amd64"
+          echo "${GH_INFRA_SHA256}  $RUNNER_TEMP/gh-infra" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/gh-infra"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
 
       - name: Reject superseded commits and stale reruns
         id: head
@@ -49,8 +57,6 @@ jobs:
       - name: Reconcile approved state
         if: steps.head.outputs.current == 'true'
         shell: bash
-        env:
-          GH_INFRA_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
         run: |
           targets=(.github/infra.yaml)
 

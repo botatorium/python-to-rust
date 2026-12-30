@@ -23,7 +23,6 @@ jobs:
     permissions:
       contents: read
       security-events: write
-      actions: read   # required for private repos
     strategy:
       fail-fast: false
       matrix:
