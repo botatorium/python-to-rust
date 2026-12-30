@@ -7,6 +7,7 @@ def lcg(seed, a=1664525, c=1013904223, m=2**32):
         value = (a * value + c) % m
         yield value
 
+
 def partition(values, low, high):
     # Median-of-three pivot, moved to the end (Lomuto partition).
     mid = (low + high) // 2

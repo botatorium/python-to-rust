@@ -7,6 +7,7 @@ def lcg(seed, a=1664525, c=1013904223, m=2**32):
         value = (a * value + c) % m
         yield value
 
+
 def random_matrix(n, gen, min_val, max_val):
     span = max_val - min_val + 1
     return [[next(gen) % span + min_val for _ in range(n)] for _ in range(n)]
