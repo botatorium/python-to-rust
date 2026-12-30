@@ -14,7 +14,7 @@ def main() -> None:
 
     runtime = build_runtime()
     ui = build_ui(
-        load_problems()["max_subarray_sum"],
+        load_problems(),
         runtime.model_ids,
         run_python,
         partial(port, runtime),

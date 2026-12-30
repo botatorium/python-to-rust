@@ -1,4 +1,4 @@
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 
 import gradio as gr
 
@@ -19,7 +19,7 @@ def format_run_result(res: RunResult) -> str:
 
 
 def build_ui(
-    python: str,
+    problems: Mapping[str, str],
     models: Sequence[str],
     run_python: Callable[[str], RunResult],
     port: Callable[[str, str], PortResult],
@@ -38,13 +38,24 @@ def build_ui(
     def compile_and_run_adapter(code: str) -> str:
         return format_run_result(compile_and_run(code))
 
+    def select_problem(name: str) -> tuple[str, str, str, str]:
+        """Fill the Python box with the chosen problem and clear stale Rust and results."""
+        return problems[name], "", "", ""
+
+    default_problem = next(iter(problems), None)  # first by name; load_problems sorts
+
     # lying about cpp because Gradio doesn't support Rust
     with gr.Blocks(title="Port from Python to Rust") as ui:
+        problem = gr.Dropdown(
+            list(problems),
+            value=default_problem,
+            label="Problem",
+        )
         with gr.Row(equal_height=True):
             with gr.Column(scale=6):
                 python = gr.Code(
                     label="Python (original)",
-                    value=python,
+                    value=problems.get(default_problem, ""),
                     language="python",
                     lines=26,
                     max_lines=28,
@@ -72,8 +83,19 @@ def build_ui(
             with gr.Column(scale=6):
                 gen_out = gr.TextArea(label="Rust result", lines=8, elem_classes=["gen-out"])
 
-        convert.click(fn=port_adapter, inputs=[model, python], outputs=[gen])
-        python_run.click(fn=run_python_adapter, inputs=[python], outputs=[python_out])
-        gen_run.click(fn=compile_and_run_adapter, inputs=[gen], outputs=[gen_out])
+        port_evt = convert.click(fn=port_adapter, inputs=[model, python], outputs=[gen])
+        py_evt = python_run.click(
+            fn=run_python_adapter, inputs=[python], outputs=[python_out]
+        )
+        rs_evt = gen_run.click(
+            fn=compile_and_run_adapter, inputs=[gen], outputs=[gen_out]
+        )
+        # Cancel in-flight work so a late result can't land on the new problem.
+        problem.change(
+            fn=select_problem,
+            inputs=[problem],
+            outputs=[python, gen, python_out, gen_out],
+            cancels=[port_evt, py_evt, rs_evt],
+        )
 
     return ui

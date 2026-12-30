@@ -43,7 +43,7 @@ def run_python(code: str) -> RunResult:
     return RunResult(True, "run", random.choice(TEXTS), "", 0.5)
 
 
-demo = build_ui(load_problems()["max_subarray_sum"], models, run_python, port, compile_and_run)
+demo = build_ui(load_problems(), models, run_python, port, compile_and_run)
 
 if __name__ == "__main__":
     demo.launch(css=CSS, theme=gr.themes.Monochrome(), inbrowser=True, show_error=True)

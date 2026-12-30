@@ -162,12 +162,19 @@ def test_grok_and_groq_never_borrow_the_openai_key(no_keys, monkeypatch):
 
 
 def handlers(ui: gr.Blocks) -> dict:
-    return {f.api_name: f.fn for f in ui.fns.values()}
+    # Skip Gradio's own cancel step, which has no handler function.
+    return {f.api_name: f.fn for f in ui.fns.values() if f.fn is not None}
 
 
-def make_ui(port=None, run_python=None, compile_and_run=None, models=("a", "b")):
+def make_ui(
+    port=None,
+    run_python=None,
+    compile_and_run=None,
+    models=("a", "b"),
+    problems=None,
+):
     return build_ui(
-        "print(1)",
+        problems or {"max_subarray_sum": "print(1)"},
         list(models),
         run_python or (lambda code: RunResult(True, "run", "py\n", "", 0.5)),
         port or (lambda model_id, code: PortResult("ok", "fn main() {}")),
@@ -184,19 +191,76 @@ def test_build_ui_builds_blocks_with_read_only_code_boxes_and_first_model_defaul
     assert [c.interactive for c in codes] == [False, False]
     assert codes[0].value == "print(1)"
 
-    (dropdown,) = [b for b in ui.blocks.values() if isinstance(b, gr.Dropdown)]
-    assert dropdown.value == "a"
+    dropdowns = {d.label: d for d in ui.blocks.values() if isinstance(d, gr.Dropdown)}
+    assert dropdowns[None].value == "a"
+    assert dropdowns["Problem"].value == "max_subarray_sum"
     assert set(handlers(ui)) == {
         "port_adapter",
         "run_python_adapter",
         "compile_and_run_adapter",
+        "select_problem",
     }
 
 
 def test_build_ui_with_no_models_does_not_crash():
     ui = make_ui(models=())
-    (dropdown,) = [b for b in ui.blocks.values() if isinstance(b, gr.Dropdown)]
-    assert dropdown.value is None
+    dropdowns = {d.label: d for d in ui.blocks.values() if isinstance(d, gr.Dropdown)}
+    assert dropdowns[None].value is None
+
+
+def problem_dropdown(ui: gr.Blocks) -> gr.Dropdown:
+    (dropdown,) = [
+        b
+        for b in ui.blocks.values()
+        if isinstance(b, gr.Dropdown) and b.label == "Problem"
+    ]
+    return dropdown
+
+
+def test_problem_dropdown_defaults_to_first_problem():
+    ui = make_ui(
+        problems={
+            "fibonacci": "print('fib')",
+            "kth_smallest": "print('kth')",
+            "max_subarray_sum": "print(1)",
+        }
+    )
+    dropdown = problem_dropdown(ui)
+    assert dropdown.value == "fibonacci"
+    codes = [b for b in ui.blocks.values() if isinstance(b, gr.Code)]
+    assert codes[0].value == "print('fib')"
+
+
+def test_selecting_a_problem_fills_python_and_clears_rust_and_results():
+    ui = make_ui(problems={"max_subarray_sum": "print(1)", "fibonacci": "print('fib')"})
+    select = handlers(ui)["select_problem"]
+    assert select("fibonacci") == ("print('fib')", "", "", "")
+    assert select("max_subarray_sum") == ("print(1)", "", "", "")
+
+    (change,) = [f for f in ui.fns.values() if f.fn is select]
+    python_box, rust_box = [b for b in ui.blocks.values() if isinstance(b, gr.Code)]
+    python_out, rust_out = [
+        b
+        for b in ui.blocks.values()
+        if isinstance(b, gr.TextArea) and b.label in ("Python result", "Rust result")
+    ]
+    assert change.outputs == [python_box, rust_box, python_out, rust_out]
+
+
+def test_selecting_a_problem_cancels_in_flight_port_and_runs():
+    ui = make_ui()
+    ids = {f.api_name: i for i, f in ui.fns.items()}
+    in_flight = {
+        ids["port_adapter"],
+        ids["run_python_adapter"],
+        ids["compile_and_run_adapter"],
+    }
+    on_change = [
+        d
+        for d in ui.get_config_file()["dependencies"]
+        if (problem_dropdown(ui)._id, "change") in d["targets"]
+    ]
+    assert any(set(d["cancels"]) == in_flight for d in on_change)
 
 
 def test_port_adapter_ok_returns_code_and_passes_arguments(monkeypatch):
@@ -342,7 +406,7 @@ def test_main_binds_runtime_and_launches(monkeypatch):
     )
 
     assert kwargs == {}
-    assert problem == load_problems()["max_subarray_sum"]
+    assert problem == load_problems()
     assert model_ids == ["m1", "m2"]
     assert run_python is runners.run_python
     assert bound_port("m2", "code") == "ported"
