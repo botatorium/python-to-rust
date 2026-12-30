@@ -14,9 +14,10 @@ def test_retrieve_system_info_returns_os_cpu_and_rustc_version(
 ):
     monkeypatch.setenv("PATH", str(tmp_path))
     monkeypatch.chdir(tmp_path)
-    compiler = (
-        str(tmp_path / "rustc") if rustc == "missing" else str(fake_rustc(tmp_path))
-    )
+    if rustc != "missing":
+        fake_rustc(tmp_path)
+    # Same lookup as the code under test, so Windows PATHEXT casing matches.
+    compiler = shutil.which("rustc") or str(tmp_path / "rustc")
     if rustc == "missing":
         monkeypatch.setattr(shutil, "which", lambda name: None)
 
@@ -37,7 +38,6 @@ def test_retrieve_system_info_returns_os_cpu_and_rustc_version(
     assert isinstance(info["cpu"], dict)
     expected = "rustc 1.85.0 (4d91de4e4 2025-02-17)" if rustc == "installed" else ""
     assert info["rustc"] == {"version": expected}
-    assert isinstance(info["rustc"]["version"], str)
     assert rust_toolchain_info()["rustc"] == {
         "path": "" if rustc == "missing" else compiler,
         "version": expected,
