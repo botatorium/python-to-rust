@@ -7,14 +7,14 @@ def main() -> None:
 
     from .build_ui import build_ui
     from .porter import port
-    from .problems import max_subarray_sum
+    from .problems import load_problems
     from .runners import compile_and_run, run_python
     from .runtime import build_runtime
     from .styles import CSS
 
     runtime = build_runtime()
     ui = build_ui(
-        max_subarray_sum,
+        load_problems()["max_subarray_sum"],
         runtime.model_ids,
         run_python,
         partial(port, runtime),

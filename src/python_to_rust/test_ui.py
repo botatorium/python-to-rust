@@ -5,7 +5,7 @@ import random
 import gradio as gr
 
 from python_to_rust.build_ui import build_ui
-from python_to_rust.problems import max_subarray_sum
+from python_to_rust.problems import load_problems
 from python_to_rust.results import PortResult, RunResult
 from python_to_rust.strings import LONG, MEDIUM_1, MEDIUM_2, SHORT
 from python_to_rust.styles import CSS
@@ -43,7 +43,7 @@ def run_python(code: str) -> RunResult:
     return RunResult(True, "run", random.choice(TEXTS), "", 0.5)
 
 
-demo = build_ui(max_subarray_sum, models, run_python, port, compile_and_run)
+demo = build_ui(load_problems()["max_subarray_sum"], models, run_python, port, compile_and_run)
 
 if __name__ == "__main__":
     demo.launch(css=CSS, theme=gr.themes.Monochrome(), inbrowser=True, show_error=True)

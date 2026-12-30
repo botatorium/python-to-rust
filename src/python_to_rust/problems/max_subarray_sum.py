@@ -1,4 +1,5 @@
-max_subarray_sum = """
+import time
+
 # Be careful to support large numbers
 
 def lcg(seed, a=1664525, c=1013904223, m=2**32):
@@ -15,8 +16,7 @@ def max_subarray_sum(n, seed, min_val, max_val):
         current_sum = 0
         for j in range(i, n):
             current_sum += random_numbers[j]
-            if current_sum > max_sum:
-                max_sum = current_sum
+            max_sum = max(max_sum, current_sum)
     return max_sum
 
 def total_max_subarray_sum(n, initial_seed, min_val, max_val):
@@ -34,11 +34,9 @@ min_val = -10     # Minimum value of random numbers
 max_val = 10      # Maximum value of random numbers
 
 # Timing the function
-import time
 start_time = time.time()
 result = total_max_subarray_sum(n, initial_seed, min_val, max_val)
 end_time = time.time()
 
 print("Total Maximum Subarray Sum (20 runs):", result)
-print("Execution Time: {:.6f} seconds".format(end_time - start_time))
-"""
+print(f"Execution Time: {end_time - start_time:.6f} seconds")
