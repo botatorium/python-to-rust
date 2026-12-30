@@ -96,15 +96,17 @@ def test_compile_timeout_defaults_to_timeout_s(monkeypatch):
 
 
 def test_run_process_hides_api_keys_from_child(monkeypatch):
-    monkeypatch.setenv("OPENAI_API_KEY", "sk-test-sentinel")
-    probe = "import os; print('OPENAI_API_KEY' in os.environ)"
+    key_vars = ("OPENAI_API_KEY", "GROK_API_KEY", "GROQ_API_KEY")
+    for var in key_vars:
+        monkeypatch.setenv(var, "sk-test-sentinel")
+    probe = f"import os; print([v for v in {key_vars!r} if v in os.environ])"
 
     outcome = runners._run_process(
         [sys.executable, "-c", probe], timeout_s=10, cwd=None, doing="probing env"
     )
 
     assert outcome.how == "exited"
-    assert outcome.stdout.strip() == "False"
+    assert outcome.stdout.strip() == "[]"
 
 
 def test_run_process_timeout_does_not_wait_for_grandchildren(tmp_path):

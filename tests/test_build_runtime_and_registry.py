@@ -105,6 +105,7 @@ def test_build_runtime_lazy_relative_imports_wire_to_sibling_modules(
 
     mod(
         "python_to_rust.build_openai_api_client",
+        API_KEY_ENV_VARS=("OPENAI_API_KEY", "GROK_API_KEY", "GROQ_API_KEY"),
         MissingAPIKeyError=MissingAPIKeyError,
         build_openai_api_client=lambda: calls.append("openai") or client(),
         build_grok_api_client=grok_raises,

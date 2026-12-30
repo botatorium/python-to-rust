@@ -2,6 +2,8 @@ import os
 
 from openai import OpenAI
 
+API_KEY_ENV_VARS = ("OPENAI_API_KEY", "GROK_API_KEY", "GROQ_API_KEY")
+
 
 class MissingAPIKeyError(RuntimeError):
     """Raised when a provider's API key env var is unset or blank."""
@@ -15,12 +17,12 @@ def _client(env_var: str, base_url: str | None = None) -> OpenAI:
 
 
 def build_grok_api_client() -> OpenAI:
-    return _client("GROK_API_KEY", "https://api.x.ai/v1")
+    return _client(API_KEY_ENV_VARS[1], "https://api.x.ai/v1")
 
 
 def build_groq_api_client() -> OpenAI:
-    return _client("GROQ_API_KEY", "https://api.groq.com/openai/v1")
+    return _client(API_KEY_ENV_VARS[2], "https://api.groq.com/openai/v1")
 
 
 def build_openai_api_client() -> OpenAI:
-    return _client("OPENAI_API_KEY")
+    return _client(API_KEY_ENV_VARS[0])

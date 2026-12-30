@@ -7,8 +7,6 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, Literal
 
-API_KEY_ENV_VARS = ("OPENAI_API_KEY", "GROK_API_KEY", "GROQ_API_KEY")
-
 
 @dataclass(frozen=True)
 class ModelSpec:
@@ -78,6 +76,7 @@ def load_model_registry(
     it takes precedence over variables already in the shell.
     """
     from .build_openai_api_client import (
+        API_KEY_ENV_VARS,
         MissingAPIKeyError,
         build_grok_api_client,
         build_groq_api_client,
@@ -119,3 +118,12 @@ def _load_dotenv_from_cwd() -> None:
 
     if env_path := find_dotenv(usecwd=True):
         load_dotenv(env_path, override=True)
+
+
+def __getattr__(name: str) -> Any:
+    """Serve API_KEY_ENV_VARS, owned by build_openai_api_client, without importing openai early."""
+    if name == "API_KEY_ENV_VARS":
+        from .build_openai_api_client import API_KEY_ENV_VARS
+
+        return API_KEY_ENV_VARS
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
