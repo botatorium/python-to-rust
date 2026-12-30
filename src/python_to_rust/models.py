@@ -1,11 +1,19 @@
 # ============================================================================
 # models.py — which models can be used, and the API client behind each one
-# Depends on: nothing in this package at import time.
+# Depends on: build_openai_api_client.
 # ============================================================================
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, Literal
+
+from .build_openai_api_client import (
+    API_KEY_ENV_VARS,
+    MissingAPIKeyError,
+    build_grok_api_client,
+    build_groq_api_client,
+    build_openai_api_client,
+)
 
 
 @dataclass(frozen=True)
@@ -75,14 +83,6 @@ def load_model_registry(
     With the default client factories, a .env file is loaded first (load_env=True);
     it takes precedence over variables already in the shell.
     """
-    from .build_openai_api_client import (
-        API_KEY_ENV_VARS,
-        MissingAPIKeyError,
-        build_grok_api_client,
-        build_groq_api_client,
-        build_openai_api_client,
-    )
-
     if client_factories is None:
         if load_env:
             _load_dotenv_from_cwd()
@@ -118,12 +118,3 @@ def _load_dotenv_from_cwd() -> None:
 
     if env_path := find_dotenv(usecwd=True):
         load_dotenv(env_path, override=True)
-
-
-def __getattr__(name: str) -> Any:
-    """Serve API_KEY_ENV_VARS, owned by build_openai_api_client, without importing openai early."""
-    if name == "API_KEY_ENV_VARS":
-        from .build_openai_api_client import API_KEY_ENV_VARS
-
-        return API_KEY_ENV_VARS
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

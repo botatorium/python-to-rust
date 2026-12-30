@@ -10,7 +10,6 @@ import pytest
 from helpers import probe_env
 
 from python_to_rust import build_openai_api_client as clients
-from python_to_rust import models as models_module
 from python_to_rust import porter, runners, runtime, toolchain
 from python_to_rust.build_ui import build_ui, format_run_result
 from python_to_rust.results import PortResult, RunResult
@@ -77,7 +76,7 @@ def test_import_client_module_has_no_side_effects_and_does_not_load_dotenv():
 
 @pytest.fixture
 def no_keys(monkeypatch):
-    for var in models_module.API_KEY_ENV_VARS:
+    for var in clients.API_KEY_ENV_VARS:
         monkeypatch.setenv(var, "x")
         monkeypatch.delenv(var)
 
@@ -135,7 +134,7 @@ def test_client_builders_raise_naming_the_missing_key(builder, var, no_keys):
 def test_client_builders_treat_blank_keys_as_missing(
     builder, blank, no_keys, monkeypatch
 ):
-    for var in models_module.API_KEY_ENV_VARS:
+    for var in clients.API_KEY_ENV_VARS:
         monkeypatch.setenv(var, blank)
     with pytest.raises(clients.MissingAPIKeyError):
         builder()
