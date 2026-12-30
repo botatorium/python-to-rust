@@ -162,12 +162,19 @@ def test_grok_and_groq_never_borrow_the_openai_key(no_keys, monkeypatch):
 
 
 def handlers(ui: gr.Blocks) -> dict:
-    return {f.api_name: f.fn for f in ui.fns.values()}
+    # Skip Gradio's own cancel step, which has no handler function.
+    return {f.api_name: f.fn for f in ui.fns.values() if f.fn is not None}
 
 
-def make_ui(port=None, run_python=None, compile_and_run=None, models=("a", "b")):
+def make_ui(
+    port=None,
+    run_python=None,
+    compile_and_run=None,
+    models=("a", "b"),
+    problems=None,
+):
     return build_ui(
-        {"max_subarray_sum": "print(1)"},
+        problems or {"max_subarray_sum": "print(1)"},
         list(models),
         run_python or (lambda code: RunResult(True, "run", "py\n", "", 0.5)),
         port or (lambda model_id, code: PortResult("ok", "fn main() {}")),
@@ -210,13 +217,13 @@ def problem_dropdown(ui: gr.Blocks) -> gr.Dropdown:
     return dropdown
 
 
-def test_problem_dropdown_defaults_to_first_problem_when_max_subarray_sum_is_absent():
-    ui = build_ui(
-        {"fibonacci": "print('fib')", "kth_smallest": "print('kth')"},
-        ["a"],
-        lambda code: RunResult(True, "run", "py\n", "", 0.5),
-        lambda model_id, code: PortResult("ok", "fn main() {}"),
-        lambda code: RunResult(True, "run", "rs\n", "", 0.01, 2.0),
+def test_problem_dropdown_defaults_to_first_problem():
+    ui = make_ui(
+        problems={
+            "fibonacci": "print('fib')",
+            "kth_smallest": "print('kth')",
+            "max_subarray_sum": "print(1)",
+        }
     )
     dropdown = problem_dropdown(ui)
     assert dropdown.value == "fibonacci"
@@ -225,13 +232,7 @@ def test_problem_dropdown_defaults_to_first_problem_when_max_subarray_sum_is_abs
 
 
 def test_selecting_a_problem_fills_python_and_clears_rust_and_results():
-    ui = build_ui(
-        {"max_subarray_sum": "print(1)", "fibonacci": "print('fib')"},
-        ["a"],
-        lambda code: RunResult(True, "run", "py\n", "", 0.5),
-        lambda model_id, code: PortResult("ok", "fn main() {}"),
-        lambda code: RunResult(True, "run", "rs\n", "", 0.01, 2.0),
-    )
+    ui = make_ui(problems={"max_subarray_sum": "print(1)", "fibonacci": "print('fib')"})
     select = handlers(ui)["select_problem"]
     assert select("fibonacci") == ("print('fib')", "", "", "")
     assert select("max_subarray_sum") == ("print(1)", "", "", "")
@@ -244,6 +245,22 @@ def test_selecting_a_problem_fills_python_and_clears_rust_and_results():
         if isinstance(b, gr.TextArea) and b.label in ("Python result", "Rust result")
     ]
     assert change.outputs == [python_box, rust_box, python_out, rust_out]
+
+
+def test_selecting_a_problem_cancels_in_flight_port_and_runs():
+    ui = make_ui()
+    ids = {f.api_name: i for i, f in ui.fns.items()}
+    in_flight = {
+        ids["port_adapter"],
+        ids["run_python_adapter"],
+        ids["compile_and_run_adapter"],
+    }
+    on_change = [
+        d
+        for d in ui.get_config_file()["dependencies"]
+        if (problem_dropdown(ui)._id, "change") in d["targets"]
+    ]
+    assert any(set(d["cancels"]) == in_flight for d in on_change)
 
 
 def test_port_adapter_ok_returns_code_and_passes_arguments(monkeypatch):
