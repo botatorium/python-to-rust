@@ -48,7 +48,12 @@ def test_compile_timeout_decodes_bytes(monkeypatch):
     exc = subprocess.TimeoutExpired("rustc", 3, output=b"out", stderr=b"err")
     monkeypatch.setattr(runners, "_spawn", FakeRun(exc))
     res = compile_and_run("x", TC, timeout_s=30, compile_timeout_s=3)
-    assert (res.ok, res.stage, res.stdout) == (False, "timeout", "out")
+    assert (res.ok, res.stage, res.timed_out, res.stdout) == (
+        False,
+        "compile",
+        True,
+        "out",
+    )
     assert res.stderr.startswith("err")
     assert "compiling" in res.stderr
 
@@ -57,7 +62,7 @@ def test_run_timeout_with_none_output(monkeypatch):
     exc = subprocess.TimeoutExpired("main", 2)
     monkeypatch.setattr(runners, "_spawn", FakeRun(done(), exc))
     res = compile_and_run("x", TC, timeout_s=2)
-    assert (res.ok, res.stage, res.stdout) == (False, "timeout", "")
+    assert (res.ok, res.stage, res.timed_out, res.stdout) == (False, "run", True, "")
     assert "running" in res.stderr
 
 
@@ -189,7 +194,7 @@ def test_real_rustc_runtime_panic_and_infinite_loop():
     spin = compile_and_run(
         "fn main() { loop {} }", tc, timeout_s=1, compile_timeout_s=120
     )
-    assert (spin.ok, spin.stage) == (False, "timeout")
+    assert (spin.ok, spin.stage, spin.timed_out) == (False, "run", True)
     assert spin.elapsed_s < 60
 
 
@@ -214,7 +219,7 @@ def test_real_subprocess_with_fake_rustc_script(tmp_path):
     res = compile_and_run(
         "ignored", Toolchain(rustc=slow), timeout_s=0.5, compile_timeout_s=10
     )
-    assert (res.ok, res.stage) == (False, "timeout")
+    assert (res.ok, res.stage, res.timed_out) == (False, "run", True)
 
 
 # --- run_python --------------------------------------------------------------
@@ -260,7 +265,7 @@ def test_run_python_timeout_keeps_partial_output():
     res = run_python(
         "import time\nprint('start', flush=True)\ntime.sleep(30)", timeout_s=1
     )
-    assert (res.ok, res.stage) == (False, "timeout")
+    assert (res.ok, res.stage, res.timed_out) == (False, "run", True)
     assert res.stdout == "start\n"
     assert res.elapsed_s < 20
 
@@ -289,26 +294,28 @@ def test_timing_compile_timeout_reports_compile_time_in_both_fields(monkeypatch)
     exc = subprocess.TimeoutExpired("rustc", 3)
     monkeypatch.setattr(runners, "_spawn", FakeRun(exc))
     res = compile_and_run("x", TC)
-    assert res.stage == "timeout"
+    assert (res.stage, res.timed_out) == ("compile", True)
     assert res.elapsed_s == res.compile_elapsed_s == 3.0
 
 
 @pytest.mark.parametrize(
-    ("step", "ok", "stage"),
+    ("step", "ok", "stage", "timed_out"),
     [
-        (done(0, "o"), True, "run"),
-        (done(101, "", "panic"), False, "run"),
-        (subprocess.TimeoutExpired("main", 2), False, "timeout"),
+        (done(0, "o"), True, "run", False),
+        (done(101, "", "panic"), False, "run", False),
+        (subprocess.TimeoutExpired("main", 2), False, "run", True),
     ],
     ids=["ok", "error", "run-timeout"],
 )
-def test_timing_run_stage_splits_compile_and_run(step, ok, stage, monkeypatch):
+def test_timing_run_stage_splits_compile_and_run(
+    step, ok, stage, timed_out, monkeypatch
+):
     # compile_started, compile_done, run_started, run_done
     clock = iter([100.0, 107.0, 107.0, 107.25, 999.0])
     monkeypatch.setattr(runners.time, "perf_counter", lambda: next(clock))
     monkeypatch.setattr(runners, "_spawn", FakeRun(done(), step))
     res = compile_and_run("x", TC)
-    assert (res.ok, res.stage) == (ok, stage)
+    assert (res.ok, res.stage, res.timed_out) == (ok, stage, timed_out)
     assert res.compile_elapsed_s == 7.0
     assert res.elapsed_s == 0.25
 
@@ -318,7 +325,7 @@ def test_run_python_has_no_compile_time():
     assert res.compile_elapsed_s is None
     assert res.elapsed_s > 0
     slow = run_python("import time; time.sleep(30)", timeout_s=0.5)
-    assert slow.stage == "timeout"
+    assert (slow.stage, slow.timed_out) == ("run", True)
     assert slow.compile_elapsed_s is None
 
 
@@ -347,7 +354,7 @@ def test_real_rustc_run_timeout_keeps_compile_time():
         timeout_s=1,
         compile_timeout_s=120,
     )
-    assert res.stage == "timeout"
+    assert (res.stage, res.timed_out) == ("run", True)
     assert res.compile_elapsed_s is not None and res.compile_elapsed_s > 0
     assert res.elapsed_s > 0.9
 

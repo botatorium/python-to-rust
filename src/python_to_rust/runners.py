@@ -128,11 +128,12 @@ class _ProcessOutcome:
         """Report this outcome as a RunResult for the given stage."""
         return RunResult(
             ok=self.succeeded,
-            stage="timeout" if self.how == "timed_out" else stage,
+            stage=stage,
             stdout=self.stdout,
             stderr=self.stderr,
             elapsed_s=self.elapsed_s,
             compile_elapsed_s=compile_elapsed_s,
+            timed_out=self.how == "timed_out",
         )
 
 
