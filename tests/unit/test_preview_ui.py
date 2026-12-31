@@ -6,34 +6,34 @@ from helpers import handlers
 from python_to_rust.results import PortResult, RunResult
 
 
-def test_test_ui_module_imports_and_stubs_return_typed_results():
-    import preview_ui as test_ui
+def test_preview_ui_module_imports_and_stubs_return_typed_results():
+    import preview_ui
 
-    assert isinstance(test_ui.demo, gr.Blocks)
+    assert isinstance(preview_ui.demo, gr.Blocks)
 
     random.seed(0)
-    ports = [test_ui.port("model1", "x") for _ in range(200)]
+    ports = [preview_ui.port("model1", "x") for _ in range(200)]
     assert all(isinstance(p, PortResult) for p in ports)
     assert {p.status for p in ports} >= {"ok", "truncated", "timeout", "error"}
     assert all(p.code for p in ports if p.status == "ok")
     assert all(p.detail for p in ports if p.status != "ok")
 
-    runs = [test_ui.compile_and_run("x") for _ in range(200)] + [
-        test_ui.run_python("x")
+    runs = [preview_ui.compile_and_run("x") for _ in range(200)] + [
+        preview_ui.run_python("x")
     ]
     assert all(isinstance(r, RunResult) for r in runs)
     assert {r.stage for r in runs} == {"run", "compile"}
     assert any(r.timed_out for r in runs)
 
 
-def test_test_ui_demo_runs_stub_handlers_through_adapters(monkeypatch):
+def test_preview_ui_demo_runs_stub_handlers_through_adapters(monkeypatch):
 
-    import preview_ui as test_ui
+    import preview_ui
 
     warnings = []
 
     monkeypatch.setattr(gr, "Warning", warnings.append)
-    h = handlers(test_ui.demo)
+    h = handlers(preview_ui.demo)
 
     random.seed(1)
 
