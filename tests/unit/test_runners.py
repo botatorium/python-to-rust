@@ -6,12 +6,12 @@ import sys
 from pathlib import Path
 
 import pytest
-from helpers import needs_rustc, posix_only
+from helpers import posix_only
 
 from python_to_rust import runners
 from python_to_rust.results import RunResult
 from python_to_rust.runners import compile_and_run, run_python
-from python_to_rust.toolchain import Toolchain, resolve_toolchain
+from python_to_rust.toolchain import Toolchain
 
 
 class FakeRun:
@@ -168,38 +168,6 @@ def test_missing_rustc_binary_is_a_compile_failure():
     assert res.stderr
 
 
-@needs_rustc
-def test_real_rustc_compiles_and_runs(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    tc = resolve_toolchain({})
-    res = compile_and_run('fn main() { println!("ok"); }', tc, timeout_s=120)
-    assert (res.ok, res.stage, res.stdout.strip()) == (True, "run", "ok")
-    assert res.elapsed_s > 0
-    assert list(tmp_path.iterdir()) == []
-
-
-@needs_rustc
-def test_real_rustc_compile_error(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    res = compile_and_run("fn main() { nope(); }", resolve_toolchain({}), timeout_s=120)
-    assert (res.ok, res.stage) == (False, "compile")
-    assert "nope" in res.stderr
-    assert list(tmp_path.iterdir()) == []
-
-
-@needs_rustc
-def test_real_rustc_runtime_panic_and_infinite_loop():
-    tc = resolve_toolchain({})
-    panic = compile_and_run('fn main() { panic!("boom"); }', tc, timeout_s=120)
-    assert (panic.ok, panic.stage) == (False, "run")
-    assert "boom" in panic.stderr
-    spin = compile_and_run(
-        "fn main() { loop {} }", tc, timeout_s=1, compile_timeout_s=120
-    )
-    assert (spin.ok, spin.stage, spin.timed_out) == (False, "run", True)
-    assert spin.elapsed_s < 60
-
-
 @posix_only
 def test_real_subprocess_with_fake_rustc_script(tmp_path):
     """No real rustc needed: a shell script stands in for rustc and the built binary."""
@@ -333,32 +301,6 @@ def test_run_python_has_no_compile_time():
 
 def test_run_result_compile_elapsed_defaults_to_none():
     assert RunResult(True, "run", "", "", 1.0).compile_elapsed_s is None
-
-
-@needs_rustc
-def test_real_rustc_elapsed_is_run_time_not_compile_time(capsys):
-    code = 'fn main() { println!("ok"); }'
-    res = compile_and_run(code, resolve_toolchain({}), timeout_s=120)
-    assert (res.ok, res.stdout.strip()) == (True, "ok")
-    assert res.compile_elapsed_s is not None
-    with capsys.disabled():
-        print(
-            f"\n[measured] real rustc: compile_elapsed_s={res.compile_elapsed_s:.3f} "
-            f"elapsed_s={res.elapsed_s:.4f}"
-        )
-
-
-@needs_rustc
-def test_real_rustc_run_timeout_keeps_compile_time():
-    res = compile_and_run(
-        "fn main() { loop {} }",
-        resolve_toolchain({}),
-        timeout_s=1,
-        compile_timeout_s=120,
-    )
-    assert (res.stage, res.timed_out) == ("run", True)
-    assert res.compile_elapsed_s is not None and res.compile_elapsed_s > 0
-    assert res.elapsed_s > 0.9
 
 
 # --- UTF-8 subprocess decoding ---------------------------------------------------

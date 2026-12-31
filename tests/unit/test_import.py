@@ -5,7 +5,7 @@ from pathlib import Path
 
 from helpers import probe_env
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_import_is_fast_offline_and_side_effect_free():
