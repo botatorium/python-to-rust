@@ -10,8 +10,9 @@ on:
     branches: [main]
 
 jobs:
-  pytest:
+  unit:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -31,5 +32,46 @@ jobs:
       - name: Lint with Ruff
         run: uv run ruff check .
 
-      - name: Run tests
-        run: uv run pytest
+      - name: Run unit tests
+        run: uv run pytest tests/unit
+
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install
+
+      - name: Install the project
+        run: uv sync --locked
+
+      - name: Run acceptance tests
+        run: uv run pytest tests/acceptance
+
+  pytest:
+    needs: [unit, acceptance]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require all test jobs to pass
+        env:
+          UNIT_RESULT: ${{ needs.unit.result }}
+          ACCEPTANCE_RESULT: ${{ needs.acceptance.result }}
+        run: |
+          echo "unit: $UNIT_RESULT"
+          echo "acceptance: $ACCEPTANCE_RESULT"
+          if [ "$UNIT_RESULT" = "success" ] && [ "$ACCEPTANCE_RESULT" = "success" ]; then
+            exit 0
+          fi
+          echo "Both unit and acceptance jobs must succeed."
+          exit 1
