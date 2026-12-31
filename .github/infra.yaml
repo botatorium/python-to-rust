@@ -8,6 +8,18 @@ spec:
   visibility: public
   archived: false
   labels:
+  - name: "bot:pywrighter"
+    description: Opened or owned by PyWrighter
+    color: "1d76db"
+  - name: "bot:merge-cop"
+    description: Reviewed by Merge Cop
+    color: "5319e7"
+  - name: "bot:archimedes"
+    description: Filed or designed by Archimedes
+    color: "fbca04"
+  - name: "bot:devops-doctor"
+    description: Repo infrastructure by DevOps Doctor
+    color: "0e8a16"
   - name: accessibility
     description: Barrier affecting people with disabilities
     color: "f143ab"
@@ -32,6 +44,9 @@ spec:
   - name: invalid
     description: This doesn't seem right
     color: "e4e669"
+  - name: needs-jason
+    description: Waiting on Jason's decision or review
+    color: "b60205"
   - name: question
     description: Further information is requested
     color: "d876e3"
@@ -76,7 +91,7 @@ spec:
       pull_request:
         required_approving_review_count: 1
         dismiss_stale_reviews_on_push: true
-        require_code_owner_review: false
+        require_code_owner_review: true
         require_last_push_approval: true
         required_review_thread_resolution: false
         allowed_merge_methods:
