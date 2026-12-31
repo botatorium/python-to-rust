@@ -16,5 +16,5 @@ Describe how to undo this change.
 
 ## Author bot
 
-<!-- Replace none with one of: PyWrighter / Merge Cop / Archimedes / DevOps Doctor / Jon Steward -->
+<!-- Replace none with one of: PyWrighter / Merge Cop / Archimedes / DevOps Doctor -->
 Author bot: none
