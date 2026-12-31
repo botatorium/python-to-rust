@@ -139,6 +139,25 @@ def test_port_malformed_response_is_error():
     assert port(runtime_with(c), "m", "x").status == "error"
 
 
+@pytest.mark.parametrize(
+    ("model_id", "sent", "not_sent"),
+    [
+        ("gpt-6.1-sol", "max_completion_tokens", "max_tokens"),
+        ("grok-4", "max_tokens", "max_completion_tokens"),
+        ("openai/gpt-oss-120b", "max_tokens", "max_completion_tokens"),
+    ],
+)
+def test_port_sends_each_models_token_limit_parameter(
+    model_id, sent, not_sent, tmp_path, monkeypatch
+):
+    c = client()
+    rt = build(tmp_path, monkeypatch, openai=c, grok=c, groq=c)
+    assert port(rt, model_id, "x = 1").status == "ok"
+    (call,) = c.calls
+    assert call[sent] == 8192
+    assert not_sent not in call
+
+
 # --- prompts -----------------------------------------------------------------
 
 

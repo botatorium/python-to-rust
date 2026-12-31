@@ -84,3 +84,8 @@ def runtime_with(c: SimpleNamespace, spec: ModelSpec | None = None) -> Runtime:
         system_info={"os": "test"},
         models=ModelRegistry({spec.id: RegisteredModel(spec, c)}),
     )
+
+
+def handlers(ui) -> dict:
+    # Skip Gradio's own cancel step, which has no handler function.
+    return {f.api_name: f.fn for f in ui.fns.values() if f.fn is not None}
