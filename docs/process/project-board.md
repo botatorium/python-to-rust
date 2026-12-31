@@ -44,3 +44,7 @@ Personal repositories have no triage role. Project collaboration is separate fro
 - [Adding items automatically](https://docs.github.com/en/issues/planning-and-tracking-with-projects/automating-your-project/adding-items-automatically)
 - [About issue statuses](https://docs.github.com/en/issues/tracking-your-work-with-issues/learning-about-issues/about-issue-statuses) (names the status workflows)
 - [Managing access to your projects](https://docs.github.com/en/issues/planning-and-tracking-with-projects/managing-your-project/managing-access-to-your-projects)
+
+## Related process docs
+
+- [Actions policy for bot labeling](actions-policies.md)
