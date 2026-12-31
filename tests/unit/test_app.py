@@ -14,7 +14,7 @@ from python_to_rust import porter, runners, runtime, toolchain
 from python_to_rust.build_ui import build_ui, format_run_result
 from python_to_rust.results import PortResult, RunResult
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 
 # --- import side effects ------------------------------------------------------
 
