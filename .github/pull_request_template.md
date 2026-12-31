@@ -1,0 +1,19 @@
+**Do not paste raw logs, tokens, or env values. Summarize instead.**
+
+## What this fixes
+
+Describe the problem and the change.
+
+Closes #
+
+## How it was verified
+
+List the commands run and summarize the results (for example, `uv run pytest`: number of tests passed).
+
+## How to roll back
+
+Describe how to undo this change.
+
+## Author bot
+
+Keep one: PyWrighter / Merge Cop / Archimedes / DevOps Doctor / Jon Steward
