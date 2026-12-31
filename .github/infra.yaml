@@ -106,4 +106,4 @@ spec:
     sha_pinning_required: true
     workflow_permissions: read
     can_approve_pull_requests: false
-    fork_pr_approval: all_external_contributors
+    fork_pr_approval: first_time_contributors
