@@ -34,6 +34,16 @@ jobs:
 
       - name: Run unit tests
         run: uv run pytest tests/unit
+      - name: Guard against tests outside tests/unit and tests/acceptance
+        # pytest exits 5 when it collects nothing; any other code means stray tests or a collection error
+        run: |
+          set +e
+          uv run pytest --collect-only -q tests --ignore=tests/unit --ignore=tests/acceptance
+          code=$?
+          if [ "$code" -ne 5 ]; then
+            echo "::error::Tests found outside tests/unit and tests/acceptance (pytest exit $code). Move them into one of those folders."
+            exit 1
+          fi
 
   acceptance:
     runs-on: ubuntu-latest
