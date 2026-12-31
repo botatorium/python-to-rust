@@ -6,7 +6,6 @@ import sys
 from pathlib import Path
 
 import pytest
-from helpers import posix_only
 
 from python_to_rust import runners
 from python_to_rust.results import RunResult
@@ -168,7 +167,7 @@ def test_missing_rustc_binary_is_a_compile_failure():
     assert res.stderr
 
 
-@posix_only
+@pytest.mark.posix_only
 def test_real_subprocess_with_fake_rustc_script(tmp_path):
     """No real rustc needed: a shell script stands in for rustc and the built binary."""
     script = tmp_path / "fakerustc"
@@ -312,7 +311,7 @@ def test_run_python_survives_non_utf8_and_non_ascii_output():
     assert res.stdout == "café \ufffd"
 
 
-@posix_only
+@pytest.mark.posix_only
 def test_compile_diagnostics_and_program_output_with_odd_bytes(tmp_path):
     bad = tmp_path / "badrustc"
     bad.write_text("#!/bin/sh\nprintf 'error: caf\\303\\251 \\377' >&2\nexit 1\n")

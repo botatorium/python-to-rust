@@ -1,10 +1,10 @@
-from helpers import needs_rustc
+import pytest
 
 from python_to_rust.runners import compile_and_run
 from python_to_rust.toolchain import resolve_toolchain
 
 
-@needs_rustc
+@pytest.mark.needs_rustc
 def test_real_rustc_compiles_and_runs(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     tc = resolve_toolchain({})
@@ -20,7 +20,7 @@ def test_real_rustc_compiles_and_runs(tmp_path, monkeypatch, capsys):
         )
 
 
-@needs_rustc
+@pytest.mark.needs_rustc
 def test_real_rustc_compile_error(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     res = compile_and_run("fn main() { nope(); }", resolve_toolchain({}), timeout_s=120)
@@ -29,7 +29,7 @@ def test_real_rustc_compile_error(tmp_path, monkeypatch):
     assert list(tmp_path.iterdir()) == []
 
 
-@needs_rustc
+@pytest.mark.needs_rustc
 def test_real_rustc_runtime_panic():
     tc = resolve_toolchain({})
     panic = compile_and_run('fn main() { panic!("boom"); }', tc, timeout_s=120)
@@ -37,7 +37,7 @@ def test_real_rustc_runtime_panic():
     assert "boom" in panic.stderr
 
 
-@needs_rustc
+@pytest.mark.needs_rustc
 def test_real_rustc_run_timeout_keeps_compile_time():
     tc = resolve_toolchain({})
     spin = compile_and_run(
