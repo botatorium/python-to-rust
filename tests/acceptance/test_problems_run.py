@@ -1,10 +1,9 @@
 import pytest
 
 from python_to_rust.problems import load_problems
-from python_to_rust.runners import run_python
+from python_to_rust.runners import PYTHON_RUN_TIMEOUT_S, run_python
 
 # The slowest problem, max_subarray_sum, takes about 35 seconds.
-TIMEOUT_S = 300.0
 
 EXPECTED_RESULTS: dict[str, list[str]] = {
     "all_pairs_shortest_paths": [
@@ -24,7 +23,7 @@ def test_problem_runs_and_prints_expected_result(name):
     filename = f"{name}.py"
     assert name in EXPECTED_RESULTS, f"No expected result recorded for {filename}"
 
-    res = run_python(PROBLEMS[name], timeout_s=TIMEOUT_S)
+    res = run_python(PROBLEMS[name], timeout_s=PYTHON_RUN_TIMEOUT_S)
     assert res.ok, f"{filename} failed (timed_out={res.timed_out}): {res.stderr}"
 
     lines = res.stdout.splitlines()
