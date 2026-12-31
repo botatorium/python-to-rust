@@ -6,7 +6,7 @@ name: Label bot PRs
 
 on:
   pull_request_target:
-    types: [opened, edited, reopened, synchronize]
+    types: [opened, edited, reopened]
     branches: [main]
 
 permissions: {}
@@ -59,26 +59,31 @@ jobs:
             esac
           fi
 
-          # Read current labels so a delayed event cannot leave stale bot labels.
-          existing=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json labels --jq '.labels[].name')
+          # REST label endpoints only: some gh versions make `gh pr edit` query
+          # project items, which a pull-requests-only token cannot read.
+          api="repos/$GITHUB_REPOSITORY/issues/$PR/labels"
 
-          args=()
+          # Read current labels so a delayed event cannot leave stale bot labels.
+          existing=$(gh api "$api" --jq '.[].name')
+
           present=false
+          changed=false
           while IFS= read -r current || [[ -n "$current" ]]; do
             [[ -n "$current" ]] || continue
             if [[ "$current" == "$desired" ]]; then
               present=true
             elif [[ "${current,,}" == bot:* ]]; then
-              args+=(--remove-label "$current")
+              encoded=$(jq -rn --arg s "$current" '$s|@uri')
+              gh api -X DELETE "$api/$encoded" --silent
+              changed=true
             fi
           done <<< "$existing"
 
           if [[ -n "$desired" && "$present" == false ]]; then
-            args+=(--add-label "$desired")
+            gh api -X POST "$api" -f "labels[]=$desired" --silent
+            changed=true
           fi
 
-          if [[ "${#args[@]}" -gt 0 ]]; then
-            gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" "${args[@]}"
-          else
+          if [[ "$changed" == false ]]; then
             echo "Bot labels already match the Author bot field."
           fi
