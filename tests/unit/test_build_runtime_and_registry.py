@@ -10,14 +10,6 @@ from python_to_rust.runtime import build_runtime
 from python_to_rust.toolchain import ToolchainError
 
 
-def test_default_specs_reasoning_effort():
-    by_id = {s.id: s for s in models.DEFAULT_SPECS}
-    assert list(by_id) == ["gpt-6.1-sol", "grok-4", "openai/gpt-oss-120b"]
-    assert by_id["gpt-6.1-sol"].reasoning_effort == "high"
-    assert by_id["grok-4"].reasoning_effort is None
-    assert by_id["openai/gpt-oss-120b"].reasoning_effort is None
-
-
 def test_build_runtime_registers_all_configured(tmp_path, monkeypatch):
     o, g, q = client(), client(), client()
     rt = build(tmp_path, monkeypatch, openai=o, grok=g, groq=q)

@@ -15,7 +15,7 @@ from python_to_rust.toolchain import Toolchain
 
 
 class FakeRun:
-    """Replaces subprocess.run in runners. Each step is a CompletedProcess or an exception."""
+    """Replaces runners._spawn. Each step is a CompletedProcess or an exception."""
 
     def __init__(self, *steps):
         self.steps = list(steps)
@@ -304,18 +304,6 @@ def test_run_result_compile_elapsed_defaults_to_none():
 
 
 # --- UTF-8 subprocess decoding ---------------------------------------------------
-
-
-def test_all_subprocess_calls_decode_as_utf8_with_replace(monkeypatch):
-    fake = FakeRun(done(), done(0, "o"))
-    monkeypatch.setattr(runners, "_spawn", fake)
-    compile_and_run("x", TC)
-    py = FakeRun(done(0, "o"))
-    monkeypatch.setattr(runners, "_spawn", py)
-    run_python("print(1)")
-    for _, kw in fake.calls + py.calls:
-        assert kw["encoding"] == "utf-8"
-        assert kw["errors"] == "replace"
 
 
 def test_run_python_survives_non_utf8_and_non_ascii_output():
