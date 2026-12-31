@@ -24,7 +24,7 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["tests"]
+pythonpath = ["tests", "dev"]
 
 [tool.ruff]
 # Problem files are prompt input: keep them as written, with no lint noqa comments.

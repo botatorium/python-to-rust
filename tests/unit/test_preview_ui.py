@@ -7,7 +7,7 @@ from python_to_rust.results import PortResult, RunResult
 
 
 def test_test_ui_module_imports_and_stubs_return_typed_results():
-    from python_to_rust import test_ui
+    import preview_ui as test_ui
 
     assert isinstance(test_ui.demo, gr.Blocks)
 
@@ -28,7 +28,7 @@ def test_test_ui_module_imports_and_stubs_return_typed_results():
 
 def test_test_ui_demo_runs_stub_handlers_through_adapters(monkeypatch):
 
-    from python_to_rust import test_ui
+    import preview_ui as test_ui
 
     warnings = []
 
