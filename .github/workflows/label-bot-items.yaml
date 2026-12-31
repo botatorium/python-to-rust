@@ -1,52 +1,63 @@
 # pull_request_target is safe here: this workflow never checks out or runs
 # pull request code, applies only allowlisted label values, and uses a minimal
-# token that can write only to pull requests.
+# token that can write only to issues and pull requests.
 
-name: Label bot PRs
+name: Label bot items
 
 on:
   pull_request_target:
     types: [opened, edited, reopened]
     branches: [main]
+  issues:
+    types: [opened, edited, reopened]
 
 permissions: {}
 
 concurrency:
-  group: label-bot-prs-${{ github.event.pull_request.number }}
+  group: label-bot-items-${{ github.event.pull_request.number || github.event.issue.number }}
   cancel-in-progress: true
 
 jobs:
   label:
+    if: github.event_name == 'pull_request_target' || (github.event_name == 'issues' && !github.event.issue.pull_request)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      issues: write
       pull-requests: write
     steps:
-      - name: Apply the Author bot label
+      - name: Apply the bot label
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-          PR_BODY: ${{ github.event.pull_request.body }}
+          ITEM: ${{ github.event.pull_request.number || github.event.issue.number }}
+          BODY: ${{ github.event.pull_request.body || github.event.issue.body }}
         run: |
           set -euo pipefail
 
-          if [[ ! "$PR" =~ ^[0-9]+$ ]]; then
-            echo "Invalid pull request number." >&2
+          if [[ ! "$ITEM" =~ ^[0-9]+$ ]]; then
+            echo "Invalid issue or pull request number." >&2
             exit 1
           fi
 
-          # Read a single "Author bot: <name>" line. Duplicate fields get no label.
+          case "$GITHUB_EVENT_NAME" in
+            pull_request_target) field="author[[:space:]]bot" ;;
+            issues) field="filed[[:space:]]by" ;;
+            *) echo "Unsupported event." >&2; exit 1 ;;
+          esac
+
+          # Read a single matching field. Duplicate fields get no label.
+          pattern="^[[:space:]]*${field}[[:space:]]*:(.*)$"
           count=0
           author=""
           while IFS= read -r line || [[ -n "$line" ]]; do
-            if [[ "${line,,}" =~ ^[[:space:]]*author[[:space:]]bot[[:space:]]*:(.*)$ ]]; then
+            if [[ "${line,,}" =~ $pattern ]]; then
               count=$((count + 1))
               author="${BASH_REMATCH[1]}"
               author="${author#"${author%%[![:space:]]*}"}"
               author="${author%"${author##*[![:space:]]}"}"
             fi
-          done <<< "$PR_BODY"
+          done <<< "$BODY"
 
           desired=""
           if [[ "$count" -eq 1 ]]; then
@@ -61,7 +72,7 @@ jobs:
 
           # REST label endpoints only: some gh versions make `gh pr edit` query
           # project items, which a pull-requests-only token cannot read.
-          api="repos/$GITHUB_REPOSITORY/issues/$PR/labels"
+          api="repos/$GITHUB_REPOSITORY/issues/$ITEM/labels"
 
           # Read current labels so a delayed event cannot leave stale bot labels.
           existing=$(gh api "$api" --jq '.[].name')
@@ -85,5 +96,5 @@ jobs:
           fi
 
           if [[ "$changed" == false ]]; then
-            echo "Bot labels already match the Author bot field."
+            echo "Bot labels already match the bot field."
           fi
