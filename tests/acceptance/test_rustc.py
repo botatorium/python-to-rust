@@ -12,7 +12,6 @@ def test_real_rustc_compiles_and_runs(tmp_path, monkeypatch, capsys):
     assert (res.ok, res.stage, res.stdout.strip()) == (True, "run", "ok")
     assert res.elapsed_s > 0
     assert list(tmp_path.iterdir()) == []
-    assert (res.ok, res.stdout.strip()) == (True, "ok")
     assert res.compile_elapsed_s is not None
     with capsys.disabled():
         print(
@@ -46,6 +45,5 @@ def test_real_rustc_run_timeout_keeps_compile_time():
     )
     assert (spin.ok, spin.stage, spin.timed_out) == (False, "run", True)
     assert spin.elapsed_s < 60
-    assert (spin.stage, spin.timed_out) == ("run", True)
     assert spin.compile_elapsed_s is not None and spin.compile_elapsed_s > 0
     assert spin.elapsed_s > 0.9
