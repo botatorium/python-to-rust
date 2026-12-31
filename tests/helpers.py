@@ -1,21 +1,13 @@
 import os
-import shutil
 import sys
 from pathlib import Path
 from types import SimpleNamespace
-
-import pytest
 
 from python_to_rust.models import ModelRegistry, ModelSpec, RegisteredModel
 from python_to_rust.runtime import Runtime, build_runtime
 from python_to_rust.toolchain import Toolchain
 
-HAS_RUSTC = shutil.which("rustc") is not None
-needs_rustc = pytest.mark.skipif(not HAS_RUSTC, reason="rustc not installed")
 RUSTC_NAME = "rustc.exe" if sys.platform == "win32" else "rustc"
-
-
-posix_only = pytest.mark.skipif(sys.platform == "win32", reason="uses sh scripts")
 
 
 def factories(**clients):

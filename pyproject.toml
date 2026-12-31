@@ -25,6 +25,11 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["tests", "dev"]
+addopts = ["--strict-markers"]
+markers = [
+    "needs_rustc: requires the rustc compiler on PATH",
+    "posix_only: requires POSIX sh scripts",
+]
 
 [tool.ruff]
 # Problem files are prompt input: keep them as written, with no lint noqa comments.
