@@ -4,7 +4,6 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
-import gradio as gr
 import pytest
 
 from python_to_rust.models import ModelRegistry, ModelSpec, RegisteredModel
@@ -87,6 +86,6 @@ def runtime_with(c: SimpleNamespace, spec: ModelSpec | None = None) -> Runtime:
     )
 
 
-def handlers(ui: gr.Blocks) -> dict:
+def handlers(ui) -> dict:
     # Skip Gradio's own cancel step, which has no handler function.
     return {f.api_name: f.fn for f in ui.fns.values() if f.fn is not None}
