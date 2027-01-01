@@ -6,9 +6,9 @@ Since 2026-12-02, GitHub blocks `pull_request_target` by default in affected pub
 
 ## Why the policy is in a separate admin manifest
 
-Even reading a repository Actions policy needs **Administration: write**. CI's read-only plan and drift token, `GH_INFRA_READ_TOKEN`, would get an HTTP 403.
+Even reading a repository Actions policy needs **Administration: write**. The CI drift token, `GH_INFRA_READ_TOKEN`, is kept in the `infra-read` environment, which only `main` can use.
 
-The CI workflows [`infra-plan.yaml`](../../.github/workflows/infra-plan.yaml), [`infra-apply.yaml`](../../.github/workflows/infra-apply.yaml), and [`infra-drift.yaml`](../../.github/workflows/infra-drift.yaml) act only on [`.github/infra.yaml`](../../.github/infra.yaml). That file does not declare `actions_policies`, so gh-infra leaves the policies unmanaged and drift stays green.
+The CI workflows [`infra-apply.yaml`](../../.github/workflows/infra-apply.yaml) and [`infra-drift.yaml`](../../.github/workflows/infra-drift.yaml) act only on [`.github/infra.yaml`](../../.github/infra.yaml). That file does not declare `actions_policies`, so gh-infra leaves the policies unmanaged and drift stays green.
 
 Changes to the admin manifest go through a pull request and CISO review. After Jason merges, he applies the manifest from an up-to-date `main` with his own admin login:
 
