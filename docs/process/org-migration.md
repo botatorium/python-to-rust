@@ -56,7 +56,7 @@ gh secret list -R sparks-and-grease/python-to-rust --env infra
 - [ ] Never paste a token into an issue, pull request, or chat.
 - [ ] Revoke the old tokens that belonged to the personal repository once the new ones work.
 - [ ] Infrastructure Plan and Infrastructure Drift stay disabled until the follow-up workflow pull request merges. That pull request gives drift `environment: infra-read` and deletes Infrastructure Plan. After it merges, re-enable Infrastructure Apply and Infrastructure Drift only (step (c)).
-- [ ] Before merging any change to `.github/infra.yaml` or `.github/infra-admin/`, run `gh infra plan` locally and compare the result with the pull request. The follow-up pull request adds this as a checklist item in the pull request template.
+- [ ] Before merging any change to `.github/infra.yaml`, run `gh infra plan` locally and compare the result with the pull request. The follow-up pull request adds this as a checklist item in the pull request template.
 
 ## (b) Plan and compare
 
@@ -64,23 +64,21 @@ From an up-to-date `main` that includes the merged infra pull request, or from t
 
 ```bash
 gh infra plan .github/infra.yaml
-gh infra plan .github/infra-admin/actions-policies.yaml
 ```
 
 - [ ] Compare the result with the pre-transfer snapshot from #40.
 - [ ] Watch the `pull_request_target` event policy: "Allow bot labeling workflow" should still allow `pull_request_target` and `issues` for `.github/workflows/label-bot-items.yaml` only.
 - [ ] Watch the `infra` environment reviewer.
-- [ ] For `.github/infra.yaml`, expect only the owner change (none on GitHub) and the two new rulesets, "Bot branches only" and "No tags", as creates. The "Protect main: python-to-rust" ruleset should show no change.
+- [ ] For `.github/infra.yaml`, expect only the owner change (none on GitHub) and the two new rulesets, "Bot branches only" and "No tags", as creates. The "Protect main: python-to-rust" ruleset and the existing Actions policy should show no change.
 
 ## (c) Merge, apply, and re-enable
 
 - [ ] CISO reviews the infra pull request (#49; #42 is CISO's review issue). Jason reviews and merges it.
-- [ ] Apply both manifests locally from the merged `main`:
+- [ ] Apply the manifest locally from the merged `main`. `.github/infra.yaml` includes the Actions policy:
 
 ```bash
 git checkout main && git pull
 gh infra apply .github/infra.yaml
-gh infra apply .github/infra-admin/actions-policies.yaml
 ```
 
 - [ ] Check that the live "Bot branches only" ruleset excludes Dependabot branches:
