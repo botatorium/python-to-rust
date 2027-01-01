@@ -43,7 +43,7 @@ Choose the smallest option that solves the problem. Send any rollback pull reque
 apiVersion: gh-infra/v1
 kind: Repository
 metadata:
-  owner: fordjm
+  owner: sparks-and-grease
   name: python-to-rust
 reconcile:
   actions_policies: authoritative
