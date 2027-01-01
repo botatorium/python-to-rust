@@ -1,6 +1,6 @@
 # Project board setup
 
-Jason creates a GitHub Projects (v2) board under the **fordjm** user and links it to `fordjm/python-to-rust`. To reuse this checklist for another repository, create a board the same way and point it at that repository.
+Jason creates a GitHub Projects (v2) board under the **sparks-and-grease** organization and links it to `sparks-and-grease/python-to-rust`. To reuse this checklist for another repository, create a board the same way and point it at that repository.
 
 gh-infra does not manage Projects, so this checklist is the source of truth for the board.
 
@@ -12,7 +12,7 @@ gh-infra does not manage Projects, so this checklist is the source of truth for 
 
 | Built-in workflow | Setting |
 | --- | --- |
-| **Auto-add to project** | Repository: `fordjm/python-to-rust`. Filter: `is:open`, which adds both issues and pull requests. |
+| **Auto-add to project** | Repository: `sparks-and-grease/python-to-rust`. Filter: `is:open`, which adds both issues and pull requests. |
 | **Item added to project** | Set **Status** to **Backlog**. |
 | **Pull request linked to issue** (if available) | Set **Status** to **In review**. Link each pull request to its issue with `Closes #N`. |
 | **Item closed** | Set **Status** to **Done**. |
@@ -36,7 +36,7 @@ Jason remains the required final reviewer and merges pull requests. Moving an it
 
 ## Permissions
 
-Personal repositories have no triage role. Project collaboration is separate from repository access: **Write** on the project lets botatorium view and edit the board only.
+The repository is in the **sparks-and-grease** organization, whose repositories have a [triage role](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/repository-roles-for-an-organization). Project collaboration is separate from repository access: **Write** on the project lets botatorium view and edit the board only.
 
 ## References
 
@@ -48,3 +48,4 @@ Personal repositories have no triage role. Project collaboration is separate fro
 ## Related process docs
 
 - [Actions policy for bot labeling](actions-policies.md)
+- [Organization migration](org-migration.md)
