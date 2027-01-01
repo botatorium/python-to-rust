@@ -36,7 +36,7 @@ Jason remains the required final reviewer and merges pull requests. Moving an it
 
 ## Permissions
 
-Personal repositories have no triage role. Project collaboration is separate from repository access: **Write** on the project lets botatorium view and edit the board only.
+The repository is in the **sparks-and-grease** organization, whose repositories have a [triage role](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/repository-roles-for-an-organization). Project collaboration is separate from repository access: **Write** on the project lets botatorium view and edit the board only.
 
 ## References
 

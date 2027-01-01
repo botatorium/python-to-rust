@@ -122,6 +122,7 @@ spec:
         exclude:
         - "refs/heads/bot/**"
         - "refs/heads/main"
+        - "refs/heads/dependabot/**"
     rules:
       creation: true
       update: true

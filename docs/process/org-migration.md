@@ -4,7 +4,11 @@
 
 Related issues: [#40](https://github.com/sparks-and-grease/python-to-rust/issues/40), [#41](https://github.com/sparks-and-grease/python-to-rust/issues/41), [#42](https://github.com/sparks-and-grease/python-to-rust/issues/42), [#43](https://github.com/sparks-and-grease/python-to-rust/issues/43).
 
-Keep Infrastructure Apply and Infrastructure Drift disabled until step (c).
+Keep Infrastructure Apply, Infrastructure Drift, and Infrastructure Plan disabled until the follow-up workflow pull request that moves the plan/drift token into the `infra-read` environment has merged (see step (a)). If Infrastructure Plan is still enabled, disable it now:
+
+```bash
+gh workflow disable infra-plan.yaml --repo sparks-and-grease/python-to-rust
+```
 
 ## (a) Secrets and tokens
 
@@ -16,15 +20,43 @@ gh api repos/sparks-and-grease/python-to-rust/environments/infra \
 gh api repos/sparks-and-grease/python-to-rust/environments/infra/deployment-branch-policies --jq '.branch_policies[].name'
 ```
 
-- [ ] Create two new fine-grained tokens with resource owner **sparks-and-grease**, repository access **python-to-rust** only, and a 30-day expiry. The org requires owner approval for fine-grained tokens and caps their lifetime at 30 days.
-  - **Write token**, stored as the `infra` environment secret `GH_INFRA_TOKEN`: **Administration: read and write**, plus **Issues: write** (the manifest manages labels) and **Metadata: read** (added automatically). gh-infra needs Administration: write to apply rulesets, and to read the bypass actors of a ruleset whose manifest sets `bypass_actors`.
-  - **Read token**, stored as `GH_INFRA_READ_TOKEN`: **Administration: read** and **Metadata: read**, plus **Issues: read** for labels. Treat this token as readable by bots.
-- [ ] Keep the same secret names, so no workflow changes. Store both as `infra` environment secrets if the environment accepts the read token; otherwise keep `GH_INFRA_READ_TOKEN` where it is today and record where. Never paste a token into an issue, pull request, or chat.
+- [ ] Create two new fine-grained tokens with resource owner **sparks-and-grease**, repository access **python-to-rust** only, and a 30-day expiry. The org requires owner approval for fine-grained tokens and caps their lifetime at 30 days. Permissions follow the gh-infra v0.27.1 [CI/CD authentication table](https://github.com/babarot/gh-infra/blob/v0.27.1/docs/src/content/docs/patterns/ci-cd.md#authentication): for rulesets, `plan` reads with "Metadata (Administration: write for a ruleset whose `bypass_actors` the manifest sets)", and for labels it reads with Issues: read.
+  - **Write token**, stored as the `infra` environment secret `GH_INFRA_TOKEN`. The `infra` environment allows `main` only and has Jason as required reviewer. Permissions: **Administration: read and write**, **Issues: write** (the manifest manages labels), and **Metadata: read** (added automatically).
+  - **Plan/drift token**, stored as `GH_INFRA_READ_TOKEN` in a new `infra-read` environment (next item). This token is **admin-write**: `.github/infra.yaml` sets `bypass_actors` on all three rulesets, so planning them needs Administration: write. Permissions: **Administration: read and write**, **Issues: read** (labels), and **Metadata: read** (added automatically). No bot branch may be able to reach it.
+- [ ] Create the environment `infra-read`: Settings, Environments, New environment. Under **Deployment branches and tags**, choose **Selected branches and tags** and add `main`. Add no required reviewers: drift runs only from `main`, and its workflow changes only through a reviewed merge. Store the plan/drift token there as the environment secret `GH_INFRA_READ_TOKEN`, for example:
+
+```bash
+gh secret set GH_INFRA_READ_TOKEN --env infra-read -R sparks-and-grease/python-to-rust
+```
+
+  Check the environment:
+
+```bash
+gh api repos/sparks-and-grease/python-to-rust/environments/infra-read \
+  --jq '{reviewers: [.protection_rules[] | select(.type=="required_reviewers") | .reviewers[].reviewer.login], policy: .deployment_branch_policy}'
+gh api repos/sparks-and-grease/python-to-rust/environments/infra-read/deployment-branch-policies --jq '.branch_policies[].name'
+```
+
+  Expect `reviewers` to be empty, a custom branch policy, and `main` as the only allowed branch.
+- [ ] Delete the repository-level copy of the plan/drift token, if one exists. A leftover repository-level copy is readable by any workflow run, including runs on bot branches, which undoes this design.
+
+```bash
+gh secret delete GH_INFRA_READ_TOKEN -R sparks-and-grease/python-to-rust
+```
+
+- [ ] Confirm where the secrets live (names only, never values):
+
+```bash
+gh secret list -R sparks-and-grease/python-to-rust
+gh secret list -R sparks-and-grease/python-to-rust --env infra-read
+gh secret list -R sparks-and-grease/python-to-rust --env infra
+```
+
+  Expect: no `GH_INFRA_READ_TOKEN` at the repository level; `GH_INFRA_READ_TOKEN` under `infra-read`; `GH_INFRA_TOKEN` under `infra`.
+- [ ] Never paste a token into an issue, pull request, or chat.
 - [ ] Revoke the old tokens that belonged to the personal repository once the new ones work.
-
-Permissions follow the gh-infra v0.27.1 [CI/CD authentication table](https://github.com/babarot/gh-infra/blob/v0.27.1/docs/src/content/docs/patterns/ci-cd.md#authentication) and [labels](https://github.com/babarot/gh-infra/blob/v0.27.1/docs/src/content/docs/resources/repository/labels.md).
-
-One open point: that table says reading a ruleset whose manifest sets `bypass_actors` needs Administration: write, and `.github/infra.yaml` sets bypass actors on all three rulesets. If so, a read token with Administration: read cannot plan them, and Infrastructure Plan and Infrastructure Drift would fail. Watch for this in step (b). If it happens, Jason and CISO decide whether the read token gets Administration: write.
+- [ ] Infrastructure Plan and Infrastructure Drift stay disabled until the follow-up workflow pull request merges. That pull request gives drift `environment: infra-read` and deletes Infrastructure Plan. After it merges, re-enable Infrastructure Apply and Infrastructure Drift only (step (c)).
+- [ ] Before merging any change to `.github/infra.yaml` or `.github/infra-admin/`, run `gh infra plan` locally and compare the result with the pull request. The follow-up pull request adds this as a checklist item in the pull request template.
 
 ## (b) Plan and compare
 
@@ -42,7 +74,7 @@ gh infra plan .github/infra-admin/actions-policies.yaml
 
 ## (c) Merge, apply, and re-enable
 
-- [ ] CISO reviews the infra pull request (#42). Jason reviews and merges it.
+- [ ] CISO reviews the infra pull request (#49; #42 is CISO's review issue). Jason reviews and merges it.
 - [ ] Apply both manifests locally from the merged `main`:
 
 ```bash
@@ -51,7 +83,17 @@ gh infra apply .github/infra.yaml
 gh infra apply .github/infra-admin/actions-policies.yaml
 ```
 
-- [ ] Re-enable the two workflows and run drift once:
+- [ ] Check that the live "Bot branches only" ruleset excludes Dependabot branches:
+
+```bash
+gh api repos/sparks-and-grease/python-to-rust/rulesets --jq '.[] | {id, name, target}'
+id=$(gh api repos/sparks-and-grease/python-to-rust/rulesets --jq '.[] | select(.name=="Bot branches only") | .id')
+gh api "repos/sparks-and-grease/python-to-rust/rulesets/$id" --jq '.conditions.ref_name'
+```
+
+  Expect `exclude` to list `refs/heads/bot/**`, `refs/heads/main`, and `refs/heads/dependabot/**`. Without the Dependabot exclude, Dependabot security updates (`automated_security_fixes: true`) could not push their `dependabot/**` branches.
+
+- [ ] Only after the follow-up workflow pull request (`infra-read` environment, Infrastructure Plan deleted) has merged, re-enable Infrastructure Apply and Infrastructure Drift, and run drift once. Do not re-enable Infrastructure Plan; that pull request deletes it.
 
 ```bash
 gh workflow enable infra-apply.yaml --repo sparks-and-grease/python-to-rust
@@ -70,10 +112,10 @@ gh run list --repo sparks-and-grease/python-to-rust --workflow infra-drift.yaml 
 
 Bots push working branches named `bot/<role>/<short-description>`, for example `bot/pywrighter/fix-parser`. Roles: `pywrighter`, `merge-cop`, `archimedes`, `devops-doctor`.
 
-The "Bot branches only" ruleset blocks creating, updating, and deleting every branch except `bot/**` and `main`. `main` is excluded because it has its own ruleset, "Protect main: python-to-rust", and receives merges; an update restriction on `main` would block normal pull request merges. The "No tags" ruleset blocks creating, updating, and deleting every tag. Jason, as repository admin, is the only bypass on both, in `always` mode. "Protect main" is unchanged: 1 approval, stale reviews dismissed, last-push approval, code-owner review, required checks `pytest` and `Analyze (python)` (strict), squash-only merges.
+The "Bot branches only" ruleset blocks creating, updating, and deleting every branch except `bot/**`, `main`, and `dependabot/**`. `dependabot/**` is excluded because Dependabot opens security-fix branches there and is not an admin. `main` is excluded because it has its own ruleset, "Protect main: python-to-rust", and receives merges; an update restriction on `main` would block normal pull request merges. The "No tags" ruleset blocks creating, updating, and deleting every tag. Jason, as repository admin, is the only bypass on both, in `always` mode. "Protect main" is unchanged: 1 approval, stale reviews dismissed, last-push approval, code-owner review, required checks `pytest` and `Analyze (python)` (strict), squash-only merges.
 
 ## Accepted limits
 
 - All bots share one botatorium identity and token. Least privilege and attribution between bots are conventions, enforced only by Jason's review.
 - `bot:*` labels and the `Author bot:` and `Filed by:` lines are self-reported and never gate trust.
-- With bots pushing branches in this repository, the `infra` environment gate (main only, Jason as required reviewer) is the boundary that must hold every write-capable secret.
+- With bots pushing branches in this repository, the environment gates are the boundary that must hold every admin-capable secret: `infra` (main only, Jason as required reviewer) for the write token, and `infra-read` (main only) for the plan/drift token, which is admin-write.
