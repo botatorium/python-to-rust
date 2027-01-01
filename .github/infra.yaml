@@ -121,8 +121,10 @@ spec:
         - "~ALL"
         exclude:
         - "refs/heads/bot/**"
+        - "refs/heads/bot/**/*"
         - "refs/heads/main"
         - "refs/heads/dependabot/**"
+        - "refs/heads/dependabot/**/*"
     rules:
       creation: true
       update: true
